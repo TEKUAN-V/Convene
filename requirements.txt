@@ -1,0 +1,5 @@
+fastapi
+uvicorn[standard]
+pymongo>=4.13
+bcrypt
+python-dotenv
