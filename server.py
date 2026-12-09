@@ -22,7 +22,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from pathlib import Path
 from pydantic import BaseModel, Field
 from pymongo import AsyncMongoClient
 from pymongo.errors import DuplicateKeyError
@@ -32,6 +33,7 @@ load_dotenv()
 MONGO_URL = os.getenv("MONGO_URL", "").strip()
 DB_NAME = os.getenv("DB_NAME", "convene")
 ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+ON_RENDER = bool(os.getenv("RENDER"))  # Render sets this automatically
 SESSION_DAYS = 30
 MAX_GAMES_PER_USER = 30
 MAX_MESSAGE_LEN = 500
@@ -40,6 +42,9 @@ AVOID_SECONDS = 15  # after pressing "Next", don't re-match the same person for 
 BANNER_COUNT = 12   # profile banners the page offers (stored as a number)
 COLOR_COUNT = 10    # avatar colours the page offers (stored as a number)
 MAX_BIO = 160
+# Usernames (comma separated, any capitalisation) allowed to open the admin page. Set ADMIN_USERS in .env.
+ADMINS = {u.strip().lower() for u in os.getenv("ADMIN_USERS", "").split(",") if u.strip()}
+BAN_DAYS = {"1d": 1, "7d": 7, "30d": 30, "permanent": None}
 
 # Most popular first: the position in this list is used to order the game picker.
 SEED_GAMES = [
@@ -158,6 +163,14 @@ class Hub:
 
     def is_online(self, uid: str) -> bool:
         return uid in self.conns
+
+    async def kick(self, uid: str):
+        """Close every live connection of this account (used when it gets banned)."""
+        for ws in list(self.conns.get(uid, {})):
+            try:
+                await ws.close(code=4401)
+            except Exception:
+                pass
 
     def waiting(self) -> dict:
         return {g: len(q) for g, q in self.queues.items() if q}
@@ -281,6 +294,11 @@ async def lifespan(app: FastAPI):
     await db.dms.create_index([("pair", 1), ("ts", -1)])
     await db.dm_reads.create_index([("user_id", 1), ("pair", 1)], unique=True)
     await db.blocks.create_index([("user_id", 1), ("blocked_id", 1)], unique=True)
+    await db.reports.create_index([("created_at", -1)])
+    await db.reports.create_index("reported_id")
+    await db.admin_log.create_index([("at", -1)])
+    if not ADMINS:
+        print("Note: ADMIN_USERS is not set in .env, so nobody can open the admin page yet.")
     await seed_games(db)
     app.state.db = db
     print("Connected to MongoDB database '%s'" % DB_NAME)
@@ -289,6 +307,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Convene", lifespan=lifespan)
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "same-origin"
+    return resp
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGINS,
@@ -354,8 +381,51 @@ def allow(key: str, limit: int, window: float) -> bool:
 def rate_limit(request: Request, limit: int = 10, window: int = 60):
     """Per-IP limit on login/register. (Behind a proxy you would use the real client IP.)"""
     ip = request.client.host if request.client else "unknown"
+    if ON_RENDER:
+        # Render's proxy appends the real client address to X-Forwarded-For, so the LAST entry is
+        # the trustworthy one (earlier entries can be forged by the client).
+        xff = request.headers.get("x-forwarded-for", "")
+        if xff:
+            ip = xff.split(",")[-1].strip() or ip
     if not allow("ip:" + ip, limit, window):
         raise HTTPException(429, "Too many attempts. Wait a minute and try again.")
+
+
+def active_ban(u):
+    """The account's ban if it is still in force, else None. Timed bans lapse by themselves."""
+    b = u.get("ban")
+    if not b:
+        return None
+    until = b.get("until")
+    if until is not None:
+        if until.tzinfo is None:
+            until = until.replace(tzinfo=timezone.utc)
+        if until <= now():
+            return None
+    return b
+
+
+def ban_message(b) -> str:
+    msg = "This account is banned"
+    if b.get("until") is not None:
+        msg += " until " + iso(b["until"])[:16].replace("T", " ") + " UTC"
+    msg += "."
+    if b.get("reason"):
+        msg += " Reason: " + b["reason"]
+    return msg
+
+
+def ban_out(u):
+    b = active_ban(u)
+    if not b:
+        return None
+    return {
+        "until": iso(b["until"]) if b.get("until") is not None else None,
+        "permanent": b.get("until") is None,
+        "reason": b.get("reason", ""),
+        "by": b.get("by", ""),
+        "at": iso(b["at"]) if b.get("at") else None,
+    }
 
 
 async def new_session(db, user_id) -> str:
@@ -375,7 +445,10 @@ async def user_from_token(db, token: str):
     sess = await db.sessions.find_one({"token_hash": sha(token), "expires_at": {"$gt": now()}})
     if not sess:
         return None
-    return await db.users.find_one({"_id": sess["user_id"]})
+    user = await db.users.find_one({"_id": sess["user_id"]})
+    if user and active_ban(user):
+        return None
+    return user
 
 
 async def require_user(request: Request, authorization: str):
@@ -463,9 +536,33 @@ class Creds(BaseModel):
     password: str = Field(max_length=200)
 
 
-@app.get("/")
-async def root():
+@app.get("/health")
+async def health():
     return {"app": "Convene", "status": "ok"}
+
+
+# The pages are served by this same server (same origin, so no CORS needed). Only these exact
+# files are ever served: never mount the whole folder, it holds server.py and .env.
+BASE = Path(__file__).resolve().parent
+PAGES = {"/": "index.html", "/index.html": "index.html", "/main.html": "main.html", "/admin.html": "admin.html"}
+
+
+def _page(name: str):
+    def handler():
+        f = BASE / name
+        if not f.is_file():
+            raise HTTPException(404, "Page not found")
+        return FileResponse(f, media_type="text/html", headers={"Cache-Control": "no-cache"})
+    return handler
+
+
+for _path, _name in PAGES.items():
+    app.add_api_route(_path, _page(_name), methods=["GET"], include_in_schema=False)
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return Response(status_code=204)
 
 
 @app.post("/register", status_code=201)
@@ -498,6 +595,9 @@ async def login(body: Creds, request: Request):
     ok = await run_in_threadpool(_verify, body.password, user["password_hash"] if user else DUMMY_HASH)
     if not user or not ok:
         raise HTTPException(401, "Wrong username or password.")
+    ban = active_ban(user)  # only told after the password was right, so names cannot be probed
+    if ban:
+        raise HTTPException(403, ban_message(ban))
     token = await new_session(db, user["_id"])
     await db.users.update_one({"_id": user["_id"]}, {"$set": {"last_seen": now()}})
     return {"token": token, "username": user["username"]}
@@ -516,7 +616,9 @@ def profile_out(u) -> dict:
 @app.get("/me")
 async def me(request: Request, authorization: str = Header(default="")):
     user = await require_user(request, authorization)
-    return profile_out(user)
+    out = profile_out(user)
+    out["admin"] = user["username_lower"] in ADMINS
+    return out
 
 
 class ProfileIn(BaseModel):
@@ -781,6 +883,194 @@ async def unfriend(username: str, request: Request, authorization: str = Header(
     return {"ok": True}
 
 
+# ---------- admin: review reports, ban and unban accounts ----------
+
+OPEN_REPORT = {"$or": [{"status": {"$exists": False}}, {"status": "open"}]}  # older reports have no status
+
+
+async def require_admin(request: Request, authorization: str):
+    user = await require_user(request, authorization)
+    if user["username_lower"] not in ADMINS:
+        raise HTTPException(403, "This account is not an admin.")
+    return user
+
+
+async def log_admin(db, admin, action: str, target: str = "", detail: str = ""):
+    await db.admin_log.insert_one({
+        "admin": admin["username"], "action": action, "target": target,
+        "detail": detail[:300], "at": now(),
+    })
+
+
+@app.get("/admin/stats")
+async def admin_stats(request: Request, authorization: str = Header(default="")):
+    await require_admin(request, authorization)
+    db = request.app.state.db
+    banned = 0
+    async for u in db.users.find({"ban": {"$exists": True}}):
+        if active_ban(u):
+            banned += 1
+    return {
+        "open_reports": await db.reports.count_documents(OPEN_REPORT),
+        "reports_total": await db.reports.count_documents({}),
+        "users": await db.users.count_documents({}),
+        "banned": banned,
+        "online": len(hub.conns),
+        "in_chat": len(hub.sessions) // 2,
+        "waiting": sum(len(q) for q in hub.queues.values()),
+    }
+
+
+@app.get("/admin/reports")
+async def admin_reports(request: Request, status: str = "open", limit: int = 50,
+                        authorization: str = Header(default="")):
+    await require_admin(request, authorization)
+    db = request.app.state.db
+    if status == "open":
+        flt = OPEN_REPORT
+    elif status in ("actioned", "dismissed"):
+        flt = {"status": status}
+    else:
+        flt = {}
+    cur = db.reports.find(flt).sort("created_at", -1).limit(max(1, min(limit, 100)))
+    docs = [d async for d in cur]
+    ids = list({d["reporter_id"] for d in docs} | {d["reported_id"] for d in docs})
+    users = {u["_id"]: u async for u in db.users.find({"_id": {"$in": ids}})}
+    against, filed = {}, {}
+    for d in docs:
+        if d["reported_id"] not in against:
+            against[d["reported_id"]] = await db.reports.count_documents({"reported_id": d["reported_id"]})
+        if d["reporter_id"] not in filed:
+            filed[d["reporter_id"]] = await db.reports.count_documents({"reporter_id": d["reporter_id"]})
+    out = []
+    for d in docs:
+        reporter = users.get(d["reporter_id"])
+        target = users.get(d["reported_id"])
+        out.append({
+            "id": str(d["_id"]),
+            "created_at": iso(d["created_at"]),
+            "status": d.get("status", "open"),
+            "reporter": reporter["username"] if reporter else d.get("reporter_name", "(deleted)"),
+            "reported": target["username"] if target else d.get("reported_name", "(deleted)"),
+            "game": d.get("game", ""),
+            "reason": d.get("reason", ""),
+            "against": against[d["reported_id"]],
+            "filed": filed[d["reporter_id"]],
+            "ban": ban_out(target) if target else None,
+            "handled_by": d.get("handled_by", ""),
+            "handled_at": iso(d["handled_at"]) if d.get("handled_at") else None,
+            "note": d.get("note", ""),
+            "transcript": [
+                {"from": m.get("from", ""), "text": m.get("text", ""),
+                 "ts": iso(m["ts"]) if m.get("ts") else None}
+                for m in d.get("transcript", [])
+            ],
+        })
+    return out
+
+
+class NoteIn(BaseModel):
+    note: str = Field(default="", max_length=300)
+
+
+@app.post("/admin/reports/{report_id}/dismiss")
+async def admin_dismiss(report_id: str, body: NoteIn, request: Request, authorization: str = Header(default="")):
+    admin = await require_admin(request, authorization)
+    db = request.app.state.db
+    rid = to_oid(report_id)
+    r = await db.reports.find_one({"_id": rid}) if rid else None
+    if not r:
+        raise HTTPException(404, "Report not found.")
+    note = body.note.strip()
+    await db.reports.update_one({"_id": rid}, {"$set": {
+        "status": "dismissed", "handled_by": admin["username"], "handled_at": now(), "note": note}})
+    await log_admin(db, admin, "dismissed a report", r.get("reported_name", ""), note)
+    return {"ok": True}
+
+
+class BanIn(BaseModel):
+    duration: str
+    reason: str = Field(default="", max_length=200)
+
+
+@app.post("/admin/users/{username}/ban")
+async def admin_ban(username: str, body: BanIn, request: Request, authorization: str = Header(default="")):
+    admin = await require_admin(request, authorization)
+    db = request.app.state.db
+    target = await db.users.find_one({"username_lower": username.strip().lower()})
+    if not target:
+        raise HTTPException(404, "User not found.")
+    if target["username_lower"] in ADMINS:
+        raise HTTPException(400, "You cannot ban an admin.")
+    if body.duration not in BAN_DAYS:
+        raise HTTPException(400, "Pick how long the ban lasts.")
+    days = BAN_DAYS[body.duration]
+    reason = re.sub(r"\s+", " ", body.reason).strip() or "Breaking the community rules"
+    ban = {
+        "until": None if days is None else now() + timedelta(days=days),
+        "reason": reason, "at": now(), "by": admin["username"],
+    }
+    await db.users.update_one({"_id": target["_id"]}, {"$set": {"ban": ban}})
+    await db.sessions.delete_many({"user_id": target["_id"]})  # signs them out everywhere
+    await hub.kick(str(target["_id"]))                         # and closes any chat they are in
+    flt = dict(OPEN_REPORT)
+    flt["reported_id"] = target["_id"]
+    await db.reports.update_many(flt, {"$set": {
+        "status": "actioned", "handled_by": admin["username"], "handled_at": now(), "note": "Banned: " + reason}})
+    length = "permanent" if days is None else "%d day(s)" % days
+    await log_admin(db, admin, "banned", target["username"], "%s. %s" % (length, reason))
+    return {"ok": True, "ban": ban_out({"ban": ban})}
+
+
+@app.post("/admin/users/{username}/unban")
+async def admin_unban(username: str, request: Request, authorization: str = Header(default="")):
+    admin = await require_admin(request, authorization)
+    db = request.app.state.db
+    target = await db.users.find_one({"username_lower": username.strip().lower()})
+    if not target:
+        raise HTTPException(404, "User not found.")
+    await db.users.update_one({"_id": target["_id"]}, {"$unset": {"ban": ""}})
+    await log_admin(db, admin, "unbanned", target["username"])
+    return {"ok": True}
+
+
+@app.get("/admin/users")
+async def admin_users(request: Request, q: str = "", banned: bool = False, authorization: str = Header(default="")):
+    await require_admin(request, authorization)
+    db = request.app.state.db
+    flt = {}
+    q = q.strip().lower()[:30]
+    if q:
+        flt["username_lower"] = {"$regex": re.escape(q)}
+    if banned:
+        flt["ban"] = {"$exists": True}
+    docs = [u async for u in db.users.find(flt).sort("created_at", -1).limit(60)]
+    out = []
+    for u in docs:
+        b = ban_out(u)
+        if banned and not b:
+            continue
+        out.append({
+            "username": u["username"],
+            "created_at": iso(u["created_at"]),
+            "last_seen": iso(u["last_seen"]) if u.get("last_seen") else None,
+            "online": hub.is_online(str(u["_id"])),
+            "admin": u["username_lower"] in ADMINS,
+            "ban": b,
+            "against": await db.reports.count_documents({"reported_id": u["_id"]}),
+            "filed": await db.reports.count_documents({"reporter_id": u["_id"]}),
+        })
+    return out
+
+
+@app.get("/admin/log")
+async def admin_log_list(request: Request, limit: int = 100, authorization: str = Header(default="")):
+    await require_admin(request, authorization)
+    cur = request.app.state.db.admin_log.find({}).sort("at", -1).limit(max(1, min(limit, 200)))
+    return [{"admin": d["admin"], "action": d["action"], "target": d.get("target", ""),
+             "detail": d.get("detail", ""), "at": iso(d["at"])} async for d in cur]
+
+
 # ---------- live connection: random chat, friend requests and friend messages ----------
 
 async def ws_error(ws, detail):
@@ -839,7 +1129,8 @@ async def on_report(db, ws, user, msg):
     other = sess.other(ws)
     reason = msg.get("reason") if isinstance(msg.get("reason"), str) else ""
     await db.reports.insert_one({
-        "reporter_id": user["_id"], "reported_id": ObjectId(other.uid), "reported_name": other.name,
+        "reporter_id": user["_id"], "reporter_name": user["username"], "status": "open",
+        "reported_id": ObjectId(other.uid), "reported_name": other.name,
         "game": sess.game_name, "reason": reason[:200], "created_at": now(),
         "transcript": [{"from": "reporter" if m["uid"] == uid else "reported", "text": m["text"], "ts": m["ts"]}
                        for m in sess.log],

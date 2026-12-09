@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a1a4a">
+<title>Convene Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#050b1f;--deep:#0a1a4a;--sky:#4cc3ff;--ice:#bfe9ff;
+  --text:#eef6ff;--mute:#9db4d6;--line:rgba(160,205,255,.16);
+  --card:rgba(6,16,46,.55);--bad:#ff8a8a;--ok:#6fe3ae;--warn:#f0b94d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{
+  margin:0;min-height:100vh;font:400 16px/1.5 'Outfit',system-ui,sans-serif;color:var(--text);
+  background:linear-gradient(165deg,var(--navy) 0%,var(--deep) 50%,#143f9c 100%);background-attachment:fixed;
+}
+button,a{font-family:inherit}
+button{cursor:pointer;color:inherit}
+h1{font-size:28px;margin:0 0 6px;letter-spacing:-.3px}
+h2{font-size:20px;margin:0 0 6px}
+label{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.muted{color:var(--mute);margin:0;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+
+.primary{border:0;border-radius:12px;background:linear-gradient(135deg,var(--sky),#3b82f6);color:#041029;font-weight:600;font-size:15px;padding:10px 20px;min-height:44px}
+.primary:hover{filter:brightness(1.08)}.primary:disabled{opacity:.5;cursor:default}
+.primary.danger{background:linear-gradient(135deg,#ff8a8a,#e5484d);color:#2a0507}
+.ghost{display:inline-flex;align-items:center;justify-content:center;background:none;border:1px solid rgba(160,205,255,.35);color:var(--ice);border-radius:10px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:500;text-decoration:none}
+.ghost:hover{background:rgba(255,255,255,.07)}
+.ghost.sm{min-height:36px;padding:6px 12px}
+.ghost.danger{border-color:rgba(255,138,138,.55);color:#ffb0b0}
+.in{display:block;width:100%;padding:12px 14px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;outline:none}
+.in:focus{border-color:var(--sky)}
+.in::placeholder{color:#6f87ab}
+.msgline{min-height:22px;margin:10px 0 0;font-size:14px;color:var(--mute)}
+.msgline.bad{color:var(--bad)}
+
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.4px}
+.mark{position:relative;width:30px;height:20px;flex:none}
+.mark i{position:absolute;top:0;width:20px;height:20px;border-radius:50%}
+.mark i:first-child{left:0;background:rgba(76,195,255,.85)}
+.mark i:last-child{right:0;background:rgba(47,123,255,.85);mix-blend-mode:screen}
+.tag{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#2a0507;background:#ffb0b0;border-radius:6px;padding:1px 8px}
+
+/* sign-in gate */
+.gate{min-height:100vh;display:grid;place-items:center;padding:20px}
+.gatecard{width:min(420px,100%);padding:26px}
+.gatecard .brand{margin-bottom:18px}
+.gatecard .primary{width:100%;margin-top:18px}
+.back{display:block;text-align:center;margin-top:16px;color:var(--mute);font-size:14px}
+
+/* app */
+.wrap{width:min(1100px,100%);margin:0 auto;padding:0 18px 40px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0 12px}
+.barr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.who{color:var(--mute);font-size:14px;margin-right:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:6px 0 18px}
+.stat{padding:12px 14px}
+.stat b{display:block;font-size:24px;line-height:1.2}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.hot b{color:var(--warn)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{position:relative;padding:9px 16px;min-height:42px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:15px;font-weight:500;color:var(--mute)}
+.seg button:hover{background:rgba(255,255,255,.1)}
+.seg button.on{background:linear-gradient(135deg,rgba(76,195,255,.35),rgba(59,130,246,.35));border-color:var(--sky);color:#fff}
+.seg.main{margin-bottom:16px}
+.seg.main button{font-size:16px;padding:10px 20px}
+.cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#ff5d73;color:#fff;font-size:12px;font-weight:700}
+.empty{text-align:center;color:var(--mute);padding:50px 10px}
+.empty b{display:block;color:var(--text);font-size:18px;margin-bottom:4px}
+
+/* reports */
+.rep{padding:16px;margin-top:14px}
+.rhead{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.rhead strong{font-size:20px;overflow-wrap:anywhere}
+.rtime{margin-left:auto;font-size:13px;color:var(--mute)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ice)}
+.badge.red{background:rgba(255,138,138,.16);border-color:rgba(255,138,138,.5);color:#ffb0b0}
+.badge.amber{background:rgba(240,185,77,.16);border-color:rgba(240,185,77,.5);color:#f6cf86}
+.badge.green{background:rgba(111,227,174,.14);border-color:rgba(111,227,174,.45);color:var(--ok)}
+.badge.gray{color:var(--mute)}
+.rsub{margin:8px 0 0;color:var(--mute);font-size:14px}
+.rsub b{color:var(--text);font-weight:600}
+.tr{margin:12px 0 0;padding:10px;border-radius:12px;background:rgba(0,0,0,.25);max-height:260px;overflow-y:auto}
+.tl{display:flex;gap:10px;padding:4px 2px;font-size:15px}
+.tl i{flex:none;width:68px;font-style:normal;font-size:12px;font-weight:600;padding-top:3px;text-transform:uppercase;letter-spacing:.04em}
+.tl span{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.tl.reported i{color:#ffb0b0}.tl.reporter i{color:var(--sky)}
+.notr{color:var(--mute);font-size:14px;font-style:italic}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.handled{margin:12px 0 0;font-size:14px;color:var(--mute)}
+
+/* users and log */
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.row .in{flex:1 1 240px;width:auto}
+.chk{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;color:var(--text);cursor:pointer}
+.chk input{width:18px;height:18px}
+.urow{display:flex;gap:14px;align-items:center;padding:14px;margin-top:10px}
+.uav{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:17px;color:#041029}
+.umain{flex:1;min-width:0}
+.umain strong{font-size:17px;overflow-wrap:anywhere}
+.uline{display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center}
+.usub{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.lrow{display:flex;gap:6px 14px;flex-wrap:wrap;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px}
+.lrow time{color:var(--mute);font-size:13px;min-width:130px}
+.lrow .d{color:var(--mute)}
+
+/* ban dialog */
+.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,8,30,.75)}
+.sheet{width:min(460px,100%);max-height:92vh;overflow-y:auto;background:#0a1a46;border:1px solid var(--line);border-radius:18px;padding:22px}
+.sheet .acts{justify-content:flex-end}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.opt{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:15px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--sky);background:rgba(76,195,255,.15)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:92vw;text-align:center;background:#0e2a66;border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-size:14px;z-index:60;box-shadow:0 8px 24px rgba(2,8,30,.5)}
+@media(max-width:600px){
+  h1{font-size:24px}.rtime{margin-left:0;flex-basis:100%}.urow{flex-wrap:wrap}.urow .acts{margin-top:0;width:100%}
+  .lrow time{min-width:0;flex-basis:100%}.tl i{width:58px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="gate" id="gate" hidden>
+  <div class="card gatecard">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span>Convene <span class="tag">Admin</span></div>
+    <h1>Admin sign in</h1>
+    <p class="muted" id="gateMsg"></p>
+    <form id="gateForm" onsubmit="signIn(event)">
+      <label for="gu">Username</label>
+      <input class="in" id="gu" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="gp">Password</label>
+      <input class="in" id="gp" type="password" autocomplete="current-password">
+      <button class="primary" id="gBtn" type="submit">Sign in</button>
+    </form>
+    <p class="msgline bad" id="gErr" role="alert"></p>
+    <a class="back" href="main.html">Back to Convene</a>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <header class="bar">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span>Convene <span class="tag">Admin</span></div>
+    <div class="barr">
+      <span class="who" id="who"></span>
+      <button class="ghost sm" onclick="refresh(true)">Refresh</button>
+      <a class="ghost sm" href="main.html">Back to app</a>
+      <button class="ghost sm" onclick="leave()">Sign out</button>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <nav class="seg main" id="tabs" aria-label="Sections">
+    <button data-tab="reports" class="on" onclick="setTab('reports')">Reports<span class="cnt" id="cntR" hidden></span></button>
+    <button data-tab="users" onclick="setTab('users')">Users</button>
+    <button data-tab="log" onclick="setTab('log')">Activity log</button>
+  </nav>
+
+  <section id="t-reports">
+    <div class="seg" id="rfilter">
+      <button data-f="open" class="on" onclick="setFilter('open')">Open</button>
+      <button data-f="actioned" onclick="setFilter('actioned')">Actioned</button>
+      <button data-f="dismissed" onclick="setFilter('dismissed')">Dismissed</button>
+      <button data-f="all" onclick="setFilter('all')">All</button>
+    </div>
+    <div id="repList"></div>
+  </section>
+
+  <section id="t-users" hidden>
+    <div class="row">
+      <input class="in" id="uq" type="search" placeholder="Search by username" autocomplete="off" aria-label="Search users" oninput="debUsers()">
+      <label class="chk"><input type="checkbox" id="ubanned" onchange="loadUsers()"> Banned only</label>
+    </div>
+    <div id="userList"></div>
+  </section>
+
+  <section id="t-log" hidden>
+    <div id="logList"></div>
+  </section>
+</div>
+
+<div class="modal" id="banM" hidden onclick="if(event.target===this)closeBan()">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bt">
+    <h2 id="bt">Ban account</h2>
+    <p class="muted" id="banWho"></p>
+    <label>How long</label>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="dur" value="1d"> 1 day</label>
+      <label class="opt"><input type="radio" name="dur" value="7d" checked> 7 days</label>
+      <label class="opt"><input type="radio" name="dur" value="30d"> 30 days</label>
+      <label class="opt"><input type="radio" name="dur" value="permanent"> Permanent</label>
+    </div>
+    <label for="banReason">Reason (the person sees this when they try to sign in)</label>
+    <input class="in" id="banReason" maxlength="200" placeholder="Breaking the community rules">
+    <p class="muted" style="margin-top:10px">They are signed out straight away, any chat they are in is closed, and all open reports against them are marked as actioned.</p>
+    <p class="msgline bad" id="banErr" role="alert"></p>
+    <div class="acts">
+      <button class="ghost" onclick="closeBan()">Cancel</button>
+      <button class="primary danger" id="banGo" onclick="confirmBan()">Ban account</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script>
+const API=(location.protocol==='file:'||(location.port&&location.port!=='8000'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))?'http://localhost:8000':location.origin;
+const $=id=>document.getElementById(id);
+let token=null;try{token=localStorage.getItem('convene_token')}catch(_){}
+let tab='reports',rfilter='open',banTarget=null,ut=null,timer=null;
+
+/* ---------- helpers (all text goes in with textContent, never as HTML) ---------- */
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
+let toastT;
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},3400)}
+function ago(s){
+  if(!s)return 'never';
+  const sec=Math.max(0,(Date.now()-new Date(s).getTime())/1000);
+  if(sec<60)return 'just now';
+  if(sec<3600)return Math.floor(sec/60)+' min ago';
+  if(sec<86400)return Math.floor(sec/3600)+' h ago';
+  if(sec<86400*30)return Math.floor(sec/86400)+' d ago';
+  return new Date(s).toLocaleDateString();
+}
+const full=s=>s?new Date(s).toLocaleString():'';
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+function banText(b){
+  if(!b)return '';
+  return b.permanent?'Banned permanently':'Banned until '+new Date(b.until).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
+}
+
+async function api(path,opts){
+  opts=opts||{};
+  const h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
+  let r;
+  try{r=await fetch(API+path,Object.assign({},opts,{headers:h}))}catch(_){throw new Error('net')}
+  let d=null;try{d=await r.json()}catch(_){}
+  if(r.status===401){gate('Please sign in with your admin account.');throw new Error('gate')}
+  if(r.status===403&&path.indexOf('/admin')===0){await notAdmin();throw new Error('gate')}
+  return {r:r,d:d};
+}
+const errOf=(x,fb)=>x&&x.d&&typeof x.d.detail==='string'?x.d.detail:fb;
+
+/* ---------- sign-in gate ---------- */
+function gate(msg){
+  $('app').hidden=true;$('gate').hidden=false;clearInterval(timer);
+  $('gateMsg').textContent=msg||'';$('gErr').textContent='';
+}
+async function notAdmin(){
+  let name='this account';
+  try{
+    const r=await fetch(API+'/me',{headers:{'Authorization':'Bearer '+token}});
+    if(r.ok){const d=await r.json();name=d.username}
+  }catch(_){}
+  gate('Signed in as '+name+', but that account is not an admin. Add the username to ADMIN_USERS in your .env file, restart the server, then sign in again.');
+  token=null;try{localStorage.removeItem('convene_token')}catch(_){}
+}
+async function signIn(ev){
+  ev.preventDefault();
+  const u=$('gu').value.trim(),p=$('gp').value;$('gErr').textContent='';
+  if(!u||!p){$('gErr').textContent='Enter a username and password.';return}
+  $('gBtn').disabled=true;
+  try{
+    const r=await fetch(API+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+    let d={};try{d=await r.json()}catch(_){}
+    if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Could not sign in.');
+    token=d.token;try{localStorage.setItem('convene_token',token);localStorage.setItem('convene_user',d.username)}catch(_){}
+    $('gp').value='';boot();
+  }catch(e){$('gErr').textContent=e instanceof TypeError?'Cannot reach the server. Is it running on port 8000?':e.message}
+  $('gBtn').disabled=false;
+}
+function leave(){
+  api('/logout',{method:'POST'}).catch(()=>{});
+  token=null;try{localStorage.removeItem('convene_token');localStorage.removeItem('convene_user')}catch(_){}
+  gate('Signed out.');
+}
+
+/* ---------- tabs ---------- */
+function setTab(t){
+  tab=t;
+  ['reports','users','log'].forEach(v=>{$('t-'+v).hidden=v!==t});
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  loadTab();
+}
+function setFilter(f){
+  rfilter=f;
+  document.querySelectorAll('#rfilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+  loadReports();
+}
+async function loadTab(){
+  try{
+    if(tab==='reports')await loadReports();
+    else if(tab==='users')await loadUsers();
+    else await loadLog();
+  }catch(e){if(e.message==='net')toast('Cannot reach the server.')}
+}
+async function refresh(manual){
+  try{await loadStats();await loadTab();if(manual)toast('Updated.')}
+  catch(e){if(e.message==='net')toast('Cannot reach the server.')}
+}
+
+/* ---------- stats ---------- */
+async function loadStats(){
+  const x=await api('/admin/stats');
+  if(!x.r.ok)return;
+  const s=x.d,box=$('stats');box.replaceChildren();
+  [['Open reports',s.open_reports,s.open_reports>0],['Total reports',s.reports_total],['Accounts',s.users],['Banned',s.banned],
+   ['Online now',s.online],['In a chat',s.in_chat],['Searching',s.waiting]].forEach(a=>{
+    const c=el('div','card stat'+(a[2]?' hot':''));
+    c.appendChild(el('b',null,String(a[1])));c.appendChild(el('span',null,a[0]));box.appendChild(c);
+  });
+  const n=$('cntR');n.hidden=!s.open_reports;n.textContent=s.open_reports>99?'99+':String(s.open_reports);
+}
+
+/* ---------- reports ---------- */
+async function loadReports(){
+  const x=await api('/admin/reports?status='+rfilter+'&limit=50');
+  const box=$('repList');box.replaceChildren();
+  if(!x.r.ok){box.appendChild(el('div','empty',errOf(x,'Could not load reports.')));return}
+  if(!x.d.length){
+    const e=el('div','empty');
+    e.appendChild(el('b',null,rfilter==='open'?'No open reports':'Nothing here'));
+    e.appendChild(document.createTextNode(rfilter==='open'?'You are all caught up.':'No reports match this filter.'));
+    box.appendChild(e);return;
+  }
+  x.d.forEach(r=>box.appendChild(reportCard(r)));
+}
+function reportCard(r){
+  const c=el('article','card rep');
+  const h=el('div','rhead');
+  h.appendChild(el('strong',null,r.reported));
+  if(r.ban)h.appendChild(el('span','badge red',banText(r.ban)));
+  if(r.against>=3)h.appendChild(el('span','badge amber','Repeat: '+r.against+' reports'));
+  if(r.status==='actioned')h.appendChild(el('span','badge green','Actioned'));
+  if(r.status==='dismissed')h.appendChild(el('span','badge gray','Dismissed'));
+  if(r.game)h.appendChild(el('span','badge',r.game));
+  if(r.reason)h.appendChild(el('span','badge amber',r.reason));
+  const t=el('span','rtime',ago(r.created_at));t.title=full(r.created_at);h.appendChild(t);
+  c.appendChild(h);
+
+  const sub=el('p','rsub');
+  sub.appendChild(document.createTextNode('Reported by '));
+  sub.appendChild(el('b',null,r.reporter));
+  let extra=' · '+plural(r.against,'report')+' against '+r.reported+' in total';
+  extra+=' · '+r.reporter+' has filed '+plural(r.filed,'report');
+  if(r.filed>=5)extra+=' (files a lot of reports)';
+  sub.appendChild(document.createTextNode(extra));
+  c.appendChild(sub);
+
+  const tr=el('div','tr');
+  tr.setAttribute('role','group');tr.setAttribute('aria-label','Conversation before the report');
+  if(!r.transcript.length)tr.appendChild(el('div','notr','No messages were sent before the report.'));
+  r.transcript.forEach(m=>{
+    const line=el('div','tl '+(m.from==='reported'?'reported':'reporter'));
+    line.appendChild(el('i',null,m.from==='reported'?'Reported':'Reporter'));
+    line.appendChild(el('span',null,m.text));
+    tr.appendChild(line);
+  });
+  c.appendChild(tr);
+
+  if(r.status==='open'){
+    const a=el('div','acts');
+    if(r.ban){a.appendChild(el('span','muted','Already banned.'))}
+    else{const b=el('button','primary danger','Ban '+r.reported+'...');b.onclick=()=>openBan(r.reported,r.reason);a.appendChild(b)}
+    const d=el('button','ghost','Dismiss');d.onclick=()=>dismiss(r);a.appendChild(d);
+    const v=el('button','ghost','View user');v.onclick=()=>viewUser(r.reported);a.appendChild(v);
+    c.appendChild(a);
+  }else{
+    let t='';
+    if(r.handled_by)t=(r.status==='dismissed'?'Dismissed':'Handled')+' by '+r.handled_by+(r.handled_at?' · '+full(r.handled_at):'');
+    if(r.note)t+=(t?' · ':'')+r.note;
+    if(t)c.appendChild(el('p','handled',t));
+    const a=el('div','acts');const v=el('button','ghost sm','View user');v.onclick=()=>viewUser(r.reported);a.appendChild(v);c.appendChild(a);
+  }
+  return c;
+}
+async function dismiss(r){
+  try{
+    const x=await api('/admin/reports/'+r.id+'/dismiss',{method:'POST',body:JSON.stringify({note:''})});
+    if(!x.r.ok){toast(errOf(x,'Could not dismiss.'));return}
+    toast('Report dismissed.');refresh();
+  }catch(e){if(e.message==='net')toast('Cannot reach the server.')}
+}
+function viewUser(name){
+  $('uq').value=name;$('ubanned').checked=false;setTab('users');
+}
+
+/* ---------- ban dialog ---------- */
+function openBan(name,reason){
+  banTarget=name;$('banWho').textContent='You are about to ban '+name+'.';
+  $('banReason').value=reason||'';$('banErr').textContent='';
+  document.querySelector('input[name=dur][value="7d"]').checked=true;
+  $('banM').hidden=false;$('banReason').focus();
+}
+function closeBan(){$('banM').hidden=true;banTarget=null}
+async function confirmBan(){
+  if(!banTarget)return;
+  const dur=document.querySelector('input[name=dur]:checked').value,reason=$('banReason').value.trim();
+  $('banGo').disabled=true;$('banErr').textContent='';
+  try{
+    const x=await api('/admin/users/'+encodeURIComponent(banTarget)+'/ban',{method:'POST',body:JSON.stringify({duration:dur,reason:reason})});
+    if(!x.r.ok){$('banErr').textContent=errOf(x,'Could not ban this account.')}
+    else{toast(banTarget+' was banned.');closeBan();refresh()}
+  }catch(e){if(e.message==='net')$('banErr').textContent='Cannot reach the server.'}
+  $('banGo').disabled=false;
+}
+async function unban(name){
+  if(!confirm('Unban '+name+'? They will be able to sign in again.'))return;
+  try{
+    const x=await api('/admin/users/'+encodeURIComponent(name)+'/unban',{method:'POST',body:'{}'});
+    if(!x.r.ok){toast(errOf(x,'Could not unban.'));return}
+    toast(name+' was unbanned.');refresh();
+  }catch(e){if(e.message==='net')toast('Cannot reach the server.')}
+}
+
+/* ---------- users ---------- */
+function debUsers(){clearTimeout(ut);ut=setTimeout(loadUsers,250)}
+async function loadUsers(){
+  const q=$('uq').value.trim(),b=$('ubanned').checked;
+  const x=await api('/admin/users?q='+encodeURIComponent(q)+'&banned='+(b?'true':'false'));
+  const box=$('userList');box.replaceChildren();
+  if(!x.r.ok){box.appendChild(el('div','empty',errOf(x,'Could not load users.')));return}
+  if(!x.d.length){const e=el('div','empty');e.appendChild(el('b',null,'No accounts found'));box.appendChild(e);return}
+  x.d.forEach(u=>{
+    const row=el('div','card urow');
+    const av=el('span','uav',(u.username[0]||'?').toUpperCase());av.style.background='hsl('+hue(u.username)+' 85% 72%)';
+    row.appendChild(av);
+    const m=el('div','umain'),l=el('div','uline');
+    l.appendChild(el('strong',null,u.username));
+    if(u.online)l.appendChild(el('span','badge green','Online'));
+    if(u.admin)l.appendChild(el('span','badge','Admin'));
+    if(u.ban)l.appendChild(el('span','badge red',banText(u.ban)));
+    m.appendChild(l);
+    m.appendChild(el('p','usub','Joined '+new Date(u.created_at).toLocaleDateString()+' · Last seen '+(u.online?'now':ago(u.last_seen))+' · '+plural(u.against,'report')+' against · '+u.filed+' filed'));
+    if(u.ban&&u.ban.reason)m.appendChild(el('p','usub','Reason: '+u.ban.reason+(u.ban.by?' (by '+u.ban.by+')':'')));
+    row.appendChild(m);
+    const a=el('div','acts');a.style.marginTop='0';
+    if(u.ban){const k=el('button','ghost','Unban');k.onclick=()=>unban(u.username);a.appendChild(k)}
+    else if(!u.admin){const k=el('button','ghost danger','Ban...');k.onclick=()=>openBan(u.username,'');a.appendChild(k)}
+    row.appendChild(a);box.appendChild(row);
+  });
+}
+
+/* ---------- log ---------- */
+async function loadLog(){
+  const x=await api('/admin/log?limit=100');
+  const box=$('logList');box.replaceChildren();
+  if(!x.r.ok){box.appendChild(el('div','empty',errOf(x,'Could not load the log.')));return}
+  if(!x.d.length){const e=el('div','empty');e.appendChild(el('b',null,'No activity yet'));e.appendChild(document.createTextNode('Bans, unbans and dismissed reports appear here.'));box.appendChild(e);return}
+  const card=el('div','card');card.style.padding='6px 16px';
+  x.d.forEach(l=>{
+    const r=el('div','lrow');
+    const t=el('time',null,ago(l.at));t.title=full(l.at);r.appendChild(t);
+    const w=el('span');w.appendChild(el('b',null,l.admin));w.appendChild(document.createTextNode(' '+l.action+(l.target?' ':'')));
+    if(l.target)w.appendChild(el('b',null,l.target));
+    r.appendChild(w);
+    if(l.detail)r.appendChild(el('span','d',l.detail));
+    card.appendChild(r);
+  });
+  box.appendChild(card);
+}
+
+/* ---------- start ---------- */
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('banM').hidden)closeBan()});
+async function boot(){
+  if(!token){gate('Sign in with your admin account.');return}
+  try{
+    await loadStats();
+    $('gate').hidden=true;$('app').hidden=false;
+    try{
+      const m=await fetch(API+'/me',{headers:{'Authorization':'Bearer '+token}});
+      if(m.ok){const d=await m.json();$('who').textContent='Signed in as '+d.username}
+    }catch(_){}
+    await loadTab();
+    clearInterval(timer);
+    timer=setInterval(()=>{if(!document.hidden&&$('banM').hidden)refresh()},30000);
+  }catch(e){
+    if(e.message==='net')gate('Cannot reach the server. Is it running on port 8000? Reload this page once it is.');
+  }
+}
+boot();
+</script>
+</body>
+</html>

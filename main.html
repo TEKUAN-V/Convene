@@ -80,6 +80,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:16px 0 6px}
 .ghost{background:none;border:1px solid rgba(160,205,255,.35);color:var(--ice);border-radius:12px;padding:10px 16px;min-height:44px;font-size:15px;font-weight:500}
 .ghost:hover{background:rgba(255,255,255,.07)}
 .ghost:disabled{opacity:.55;cursor:default}
+a.ghost{display:inline-flex;align-items:center;text-decoration:none}
 .in{display:block;width:100%;padding:13px 14px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;outline:none}
 .in:focus{border-color:var(--sky)}
 .in::placeholder{color:#6f87ab}
@@ -363,7 +364,10 @@ textarea.in{resize:vertical;min-height:84px}
           <div class="card">
             <h2>Account</h2>
             <p class="muted" style="margin-bottom:12px">Changing your password signs you out on your other devices.</p>
-            <button class="ghost" onclick="signOut()">Sign out</button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <a class="ghost" id="adminLink" href="admin.html" hidden>Admin panel</a>
+              <button class="ghost" onclick="signOut()">Sign out</button>
+            </div>
           </div>
         </div>
       </div>
@@ -751,6 +755,7 @@ function renderProfile(){
   const av=avatar(me,'xl',draft.color);av.id='meAv';$('meAv').replaceWith(av);
   $('meName').textContent=me;
   $('meSince').textContent='Joined '+fmtDate(prof.created_at);
+  $('adminLink').hidden=!prof.admin;
   const bio=$('meBio');bio.textContent=draft.bio||'No bio yet. Tell your friends what you like to play.';
   bio.className='bio'+(draft.bio?'':' empty-bio');
   $('stF').textContent=friends.length;$('stG').textContent=myGames.length;$('stD').textContent=fmtDate(prof.created_at);
@@ -770,7 +775,7 @@ async function saveProfile(){
   try{
     const x=await api('/me/profile',{method:'PUT',body:JSON.stringify({bio:draft.bio.trim(),banner:draft.banner,color:draft.color})});
     if(!x.r.ok)say('profMsg',errOf(x,'Could not save. Check your details and try again.'),'bad');
-    else{prof=x.d;draft={bio:prof.bio,banner:prof.banner,color:prof.color};renderProfile();say('profMsg','Profile saved.','ok')}
+    else{prof=Object.assign({},prof,x.d);draft={bio:prof.bio,banner:prof.banner,color:prof.color};renderProfile();say('profMsg','Profile saved.','ok')}
   }catch(e){if(e.message!=='auth')say('profMsg','Cannot reach the server.','bad')}
   btn.disabled=false;
 }
@@ -870,13 +875,14 @@ function suggest(name,s){
 }
 
 /* ---------- live connection ---------- */
+let hb=0;
 function connect(){
   clearTimeout(wsT);
   const s=new WebSocket(API.replace(/^http/,'ws')+'/ws');ws=s;
-  s.onopen=()=>{s.send(JSON.stringify({token:token}))};
+  s.onopen=()=>{s.send(JSON.stringify({token:token}));clearInterval(hb);hb=setInterval(()=>{if(s.readyState===1)s.send('{"type":"ping"}')},25000)};
   s.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return}if(ws===s)onMsg(m)};
   s.onclose=ev=>{
-    if(ws!==s)return;
+    if(ws!==s)return;clearInterval(hb);
     ready=false;
     if(ev.code===4401){logout();return}
     if(rstate==='searching'||rstate==='chat'){
