@@ -35,10 +35,11 @@ MONGO_URL = os.getenv("MONGO_URL", "").strip()
 DB_NAME = os.getenv("DB_NAME", "convene")
 ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 GROQ_KEY = os.getenv("GROQ_API_KEY", "").strip()   # leave empty to switch the AI bot off
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 BOT_USER_DAILY = int(os.getenv("BOT_USER_DAILY", "60"))      # bot replies per person per day
-BOT_GLOBAL_DAILY = int(os.getenv("BOT_GLOBAL_DAILY", "1500"))  # bot replies for the whole site per day
+BOT_GLOBAL_DAILY = int(os.getenv("BOT_GLOBAL_DAILY", "900"))  # bot replies for the whole site per day
 ON_RENDER = bool(os.getenv("RENDER"))  # Render sets this automatically
+TERMS_VERSION = "2026-12"  # bump this when the Terms change: everyone is asked to accept again
 SESSION_DAYS = 30
 MAX_GAMES_PER_USER = 30
 MAX_MESSAGE_LEN = 500
@@ -305,6 +306,7 @@ async def lifespan(app: FastAPI):
     await db.blocks.create_index([("user_id", 1), ("blocked_id", 1)], unique=True)
     await db.reports.create_index([("created_at", -1)])
     await db.reports.create_index("reported_id")
+    await db.users.create_index("public", sparse=True)
     await db.admin_log.create_index([("at", -1)])
     if not ADMINS:
         print("Note: ADMIN_USERS is not set in .env, so nobody can open the admin page yet.")
@@ -543,6 +545,7 @@ async def tell_friends_presence(db, uid: str, name: str, online: bool):
 class Creds(BaseModel):
     username: str = Field(max_length=100)
     password: str = Field(max_length=200)
+    accept_terms: bool = False  # only checked when registering
 
 
 @app.get("/health")
@@ -553,7 +556,8 @@ async def health():
 # The pages are served by this same server (same origin, so no CORS needed). Only these exact
 # files are ever served: never mount the whole folder, it holds server.py and .env.
 BASE = Path(__file__).resolve().parent
-PAGES = {"/": "index.html", "/index.html": "index.html", "/main.html": "main.html", "/admin.html": "admin.html"}
+PAGES = {"/": "index.html", "/index.html": "index.html", "/main.html": "main.html", "/admin.html": "admin.html",
+         "/terms.html": "terms.html", "/terms": "terms.html"}
 
 
 def _page(name: str):
@@ -569,14 +573,27 @@ for _path, _name in PAGES.items():
     app.add_api_route(_path, _page(_name), methods=["GET"], include_in_schema=False)
 
 
+FAVICON = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a1a4a"/>'
+    '<stop offset="1" stop-color="#1d5bd6"/></linearGradient></defs>'
+    '<rect width="64" height="64" rx="14" fill="url(#g)"/>'
+    '<circle cx="24" cy="32" r="14" fill="#4cc3ff" fill-opacity=".92"/>'
+    '<circle cx="40" cy="32" r="14" fill="#2f7bff" fill-opacity=".85"/></svg>'
+)
+
+
+@app.get("/favicon.svg", include_in_schema=False)
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
-    return Response(status_code=204)
+    return Response(FAVICON, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.post("/register", status_code=201)
 async def register(body: Creds, request: Request):
     rate_limit(request)
+    if not body.accept_terms:
+        raise HTTPException(400, "Please agree to the Terms of Service and Privacy Policy to create an account.")
     name = clean_username(body.username)
     if len(name) < 3 or len(name) > 20:
         raise HTTPException(400, "Username must be 3 to 20 characters (letters, numbers, _ and -).")
@@ -589,6 +606,7 @@ async def register(body: Creds, request: Request):
             "password_hash": pw_hash,
             "created_at": now(),
             "last_seen": now(),
+            "terms": {"v": TERMS_VERSION, "at": now()},
         })
     except DuplicateKeyError:
         raise HTTPException(409, "That username is taken.")
@@ -627,13 +645,24 @@ async def me(request: Request, authorization: str = Header(default="")):
     user = await require_user(request, authorization)
     out = profile_out(user)
     out["admin"] = user["username_lower"] in ADMINS
+    out["public"] = bool(user.get("public"))
+    out["terms_ok"] = (user.get("terms") or {}).get("v") == TERMS_VERSION
     return out
+
+
+@app.post("/me/terms")
+async def accept_terms(request: Request, authorization: str = Header(default="")):
+    user = await require_user(request, authorization)
+    await request.app.state.db.users.update_one(
+        {"_id": user["_id"]}, {"$set": {"terms": {"v": TERMS_VERSION, "at": now()}}})
+    return {"ok": True}
 
 
 class ProfileIn(BaseModel):
     bio: str = Field(default="", max_length=600)
     banner: int = 0
     color: int | None = None
+    public: bool | None = None  # True = listed in People, anyone can see the profile and message you
 
 
 @app.put("/me/profile")
@@ -647,9 +676,13 @@ async def update_profile(body: ProfileIn, request: Request, authorization: str =
     if body.color is not None and not 0 <= body.color < COLOR_COUNT:
         raise HTTPException(400, "Pick a colour from the list.")
     fields = {"bio": bio, "banner": body.banner, "color": body.color}
+    if body.public is not None:
+        fields["public"] = body.public
     await request.app.state.db.users.update_one({"_id": user["_id"]}, {"$set": fields})
     user.update(fields)
-    return profile_out(user)
+    out = profile_out(user)
+    out["public"] = bool(user.get("public"))
+    return out
 
 
 class PwIn(BaseModel):
@@ -812,7 +845,8 @@ async def list_friend_requests(request: Request, authorization: str = Header(def
     user = await require_user(request, authorization)
     cur = request.app.state.db.friend_requests.find(
         {"to_id": user["_id"], "status": "pending"}).sort("created_at", -1).limit(50)
-    return [{"id": str(r["_id"]), "game": r.get("game", ""), "created_at": iso(r["created_at"])} async for r in cur]
+    return [{"id": str(r["_id"]), "game": r.get("game", ""), "message": r.get("message", ""),
+             "created_at": iso(r["created_at"])} async for r in cur]
 
 
 @app.post("/friends/requests/{request_id}/accept")
@@ -825,9 +859,34 @@ async def accept_friend_request(request_id: str, request: Request, authorization
         raise HTTPException(404, "Request not found.")
     await db.friend_requests.update_one({"_id": rid}, {"$set": {"status": "accepted"}})
     await make_friends(db, r["from_id"], user["_id"])
-    await announce_friends(db, r["from_id"], user["_id"])
     other = await db.users.find_one({"_id": r["from_id"]})
+    if r.get("message") and other:  # a message sent from a public profile becomes the first chat message
+        await db.dms.insert_one({"pair": pair_key(r["from_id"], user["_id"]), "from_id": r["from_id"],
+                                 "from_name": other["username"], "text": r["message"], "ts": r["created_at"]})
+    await announce_friends(db, r["from_id"], user["_id"])
     return {"friend": other["username"] if other else ""}
+
+
+@app.post("/friends/requests/{request_id}/block")
+async def block_friend_request(request_id: str, request: Request, authorization: str = Header(default="")):
+    """Decline, block the sender, and send the message to the moderators."""
+    user = await require_user(request, authorization)
+    db = request.app.state.db
+    rid = to_oid(request_id)
+    r = await db.friend_requests.find_one({"_id": rid, "to_id": user["_id"], "status": "pending"}) if rid else None
+    if not r:
+        raise HTTPException(404, "Request not found.")
+    await db.friend_requests.update_one({"_id": rid}, {"$set": {"status": "declined"}})
+    await db.blocks.update_one({"user_id": user["_id"], "blocked_id": r["from_id"]},
+                               {"$setOnInsert": {"created_at": now()}}, upsert=True)
+    sender = await db.users.find_one({"_id": r["from_id"]})
+    await db.reports.insert_one({
+        "reporter_id": user["_id"], "reporter_name": user["username"], "status": "open",
+        "reported_id": r["from_id"], "reported_name": sender["username"] if sender else "",
+        "game": "Public profile message", "reason": "Blocked a message request", "created_at": now(),
+        "transcript": [{"from": "reported", "text": r.get("message", "") or "(friend request, no message)", "ts": r["created_at"]}],
+    })
+    return {"ok": True}
 
 
 @app.post("/friends/requests/{request_id}/decline")
@@ -890,6 +949,95 @@ async def unfriend(username: str, request: Request, authorization: str = Header(
     ]})
     await hub.notify(str(other["_id"]), {"type": "friends_changed"})
     return {"ok": True}
+
+
+# ---------- people: opt-in public profiles anyone can open and message ----------
+
+MAX_PM = 300
+
+
+async def public_user(db, me_id, username: str):
+    """A public, not-banned, not-blocked user other than me, or a 404 that never says which."""
+    other = await db.users.find_one({"username_lower": username.strip().lower()})
+    if (not other or not other.get("public") or other["_id"] == me_id or active_ban(other)
+            or await is_blocked(db, str(me_id), str(other["_id"]))):
+        raise HTTPException(404, "That person is not available.")
+    return other
+
+
+async def games_of(db, uid) -> list:
+    ids = [r["game_id"] async for r in db.user_games.find({"user_id": uid})]
+    return [g["name"] async for g in db.games.find({"_id": {"$in": ids}}).sort("name_lower", 1)]
+
+
+@app.get("/people")
+async def list_people(request: Request, q: str = "", authorization: str = Header(default="")):
+    user = await require_user(request, authorization)
+    db = request.app.state.db
+    flt = {"public": True, "_id": {"$ne": user["_id"]}}
+    q = q.strip().lower()[:30]
+    if q:
+        flt["username_lower"] = {"$regex": re.escape(q)}
+    blocked = set()
+    async for b in db.blocks.find({"$or": [{"user_id": user["_id"]}, {"blocked_id": user["_id"]}]}):
+        blocked.add(b["blocked_id"] if b["user_id"] == user["_id"] else b["user_id"])
+    out = []
+    async for u in db.users.find(flt).sort("last_seen", -1).limit(80):
+        if u["_id"] in blocked or active_ban(u):
+            continue
+        out.append({
+            "username": u["username"], "color": u.get("color"), "banner": u.get("banner", 0),
+            "bio": u.get("bio", ""), "online": hub.is_online(str(u["_id"])),
+            "games": (await games_of(db, u["_id"]))[:4],
+        })
+        if len(out) >= 40:
+            break
+    out.sort(key=lambda p: not p["online"])
+    return out
+
+
+@app.get("/people/{username}")
+async def person_profile(username: str, request: Request, authorization: str = Header(default="")):
+    user = await require_user(request, authorization)
+    db = request.app.state.db
+    other = await public_user(db, user["_id"], username)
+    out = profile_out(other)
+    out["games"] = await games_of(db, other["_id"])
+    out["online"] = hub.is_online(str(other["_id"]))
+    out["friends"] = bool(await db.friendships.find_one({"pair": pair_key(user["_id"], other["_id"])}))
+    return out
+
+
+class PmIn(BaseModel):
+    text: str = Field(max_length=1000)
+
+
+@app.post("/people/{username}/message")
+async def message_person(username: str, body: PmIn, request: Request, authorization: str = Header(default="")):
+    """First contact with a public profile arrives as a message request the person can accept, decline or block."""
+    user = await require_user(request, authorization)
+    db = request.app.state.db
+    text = clean_text(body.text)
+    if not text:
+        raise HTTPException(400, "Write a message first.")
+    if len(text) > MAX_PM:
+        raise HTTPException(400, "Messages to new people can be up to %d characters." % MAX_PM)
+    if not allow("pm:%s" % user["_id"], 5, 3600):
+        raise HTTPException(429, "You have messaged a lot of people. Try again later.")
+    other = await public_user(db, user["_id"], username)
+    result, rid = await friend_request(db, str(user["_id"]), str(other["_id"]), "")
+    if result == "already":
+        raise HTTPException(400, "You are already friends. Open the Friends tab to chat.")
+    if result == "sent":
+        raise HTTPException(400, "You already sent this person a message.")
+    if result == "friends":  # they had already asked to be friends with me
+        await db.dms.insert_one({"pair": pair_key(user["_id"], other["_id"]), "from_id": user["_id"],
+                                 "from_name": user["username"], "text": text, "ts": now()})
+        await announce_friends(db, user["_id"], other["_id"])
+        return {"status": "friends"}
+    await db.friend_requests.update_one({"_id": to_oid(rid)}, {"$set": {"message": text}})
+    await hub.notify(str(other["_id"]), {"type": "message_request"})
+    return {"status": "sent"}
 
 
 # ---------- admin: review reports, ban and unban accounts ----------
@@ -1159,12 +1307,16 @@ def bot_system_prompt(game: str) -> str:
 
 
 def groq_reply(game: str, history) -> str | None:
-    body = json.dumps({
+    payload = {
         "model": GROQ_MODEL,
         "messages": [{"role": "system", "content": bot_system_prompt(game)}] + list(history),
         "max_completion_tokens": 120,
         "temperature": 0.8,
-    }).encode()
+    }
+    if GROQ_MODEL.startswith("openai/gpt-oss"):
+        # reasoning model: keep thinking short and hidden, and leave room so the answer is not cut off
+        payload.update(reasoning_effort="low", include_reasoning=False, max_completion_tokens=500)
+    body = json.dumps(payload).encode()
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/chat/completions", data=body, method="POST",
         headers={"Authorization": "Bearer " + GROQ_KEY, "Content-Type": "application/json",

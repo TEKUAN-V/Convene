@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0a1a4a">
 <title>Convene</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script>try{if(localStorage.getItem('convene_theme')==='dark'){document.documentElement.dataset.theme='dark';document.querySelector('meta[name=theme-color]').content='#05070d'}}catch(_){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -13,13 +15,19 @@
   --text:#eef6ff;--mute:#9db4d6;--line:rgba(160,205,255,.16);
   --panel:rgba(6,16,46,.78);--card:rgba(6,16,46,.5);--bad:#ff8a8a;--ok:#6fe3ae;
   --side:260px;--flist:340px;--cpad:14px;
+  --g3:#143f9c;--bar:rgba(6,16,46,.55);--shade:rgba(2,8,30,.72);--toastbg:#0e2a66;--sheet:#0a1a46;
+}
+:root[data-theme=dark]{
+  --navy:#05070d;--deep:#0b0f1a;--g3:#111827;--text:#eef2f8;--mute:#9aa6bb;--line:rgba(200,215,240,.14);
+  --panel:rgba(12,16,26,.84);--card:rgba(18,23,35,.62);--bar:rgba(10,14,24,.62);--shade:rgba(0,0,0,.74);
+  --toastbg:#1a2233;--sheet:#101624;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{
   margin:0;font:400 16px/1.5 'Outfit',system-ui,sans-serif;color:var(--text);overflow:hidden;
-  background:linear-gradient(165deg,var(--navy) 0%,var(--deep) 50%,#143f9c 100%);background-attachment:fixed;
+  background:linear-gradient(165deg,var(--navy) 0%,var(--deep) 50%,var(--g3) 100%);background-attachment:fixed;
 }
 button{font-family:inherit;cursor:pointer;color:inherit}
 ul{list-style:none;margin:0;padding:0}
@@ -118,10 +126,10 @@ textarea.in{resize:vertical;min-height:84px}
 .fn span{font-size:13px;color:var(--mute)}
 .unread{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--sky);color:#041029;font-size:12px;font-weight:700;display:grid;place-items:center}
 .avw{position:relative;flex:none}
-.avw.online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid #0a1a4a}
+.avw.online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid var(--deep)}
 .av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:17px;color:#041029}
 .av.sm{width:34px;height:34px;font-size:14px}
-.av.xl{width:92px;height:92px;font-size:38px;border:4px solid #0a1a4a}
+.av.xl{width:92px;height:92px;font-size:38px;border:4px solid var(--deep)}
 .req{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;margin-bottom:8px;border-radius:14px;background:rgba(76,195,255,.1);border:1px solid rgba(76,195,255,.3)}
 .req p{flex:1 1 180px;margin:0;font-size:15px}
 .req .primary{padding:8px 16px;min-height:40px;font-size:15px}
@@ -183,9 +191,9 @@ textarea.in{resize:vertical;min-height:84px}
 .pedit .primary{margin-top:14px}
 
 /* ---------- chat screen (random or friend) ---------- */
-.chat{position:fixed;inset:0;z-index:30;display:flex;background:linear-gradient(165deg,var(--navy) 0%,var(--deep) 50%,#143f9c 100%)}
+.chat{position:fixed;inset:0;z-index:30;display:flex;background:linear-gradient(165deg,var(--navy) 0%,var(--deep) 50%,var(--g3) 100%)}
 .cw{width:100%;height:100%;display:flex;flex-direction:column;min-width:0}
-.cbar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) var(--cpad) 8px;border-bottom:1px solid var(--line);background:rgba(6,16,46,.55)}
+.cbar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) var(--cpad) 8px;border-bottom:1px solid var(--line);background:var(--bar)}
 .cback{flex:none;width:44px;height:44px;border-radius:12px;border:0;background:none;font-size:30px;line-height:1;color:var(--ice)}
 .cback:hover{background:rgba(255,255,255,.08)}
 .ct{flex:1;min-width:0}
@@ -210,9 +218,9 @@ textarea.in{resize:vertical;min-height:84px}
 .sys{align-self:center;margin-top:12px;max-width:92%;text-align:center;color:var(--mute);font-size:13px;background:rgba(255,255,255,.06);padding:6px 12px;border-radius:14px}
 .csearch{margin:auto;text-align:center;color:var(--mute);padding:30px}
 .csearch .spin{margin:0 auto 12px}
-.ended{flex:none;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center;padding:12px var(--cpad);border-top:1px solid var(--line);background:rgba(6,16,46,.55)}
+.ended{flex:none;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center;padding:12px var(--cpad);border-top:1px solid var(--line);background:var(--bar)}
 .ended p{width:100%;margin:0;text-align:center;color:var(--mute);font-size:14px}
-.composer{flex:none;display:flex;gap:10px;padding:10px var(--cpad) calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(6,16,46,.55)}
+.composer{flex:none;display:flex;gap:10px;padding:10px var(--cpad) calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bar)}
 .composer input{flex:1;min-width:0;padding:13px 16px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:24px;color:var(--text);font:inherit;outline:none}
 .composer input::placeholder{color:#6f87ab}
 .composer input:focus{border-color:var(--sky)}
@@ -227,17 +235,34 @@ textarea.in{resize:vertical;min-height:84px}
 }
 
 /* ---------- sheets, toast ---------- */
-.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(2,8,30,.72)}
-.sheet{width:min(520px,100%);max-height:92vh;max-height:92dvh;overflow-y:auto;background:#0a1a46;border:1px solid var(--line);border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:var(--shade)}
+.sheet{width:min(520px,100%);max-height:92vh;max-height:92dvh;overflow-y:auto;background:var(--sheet);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
 .sheet.pf{padding:0}
 @media(min-width:600px){.modal{align-items:center}.sheet{border-radius:20px}}
 .sheet h2{margin:0 0 4px;font-size:20px}
 .sheet p{margin:0 0 12px;color:var(--mute);font-size:14px}
 .sheet .ghost{display:block;width:100%;margin-top:8px;text-align:left}
 .sheet.pf .ghost{text-align:center}
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92vw;text-align:center;background:#0e2a66;border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-size:14px;z-index:60;box-shadow:0 8px 24px rgba(2,8,30,.5)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92vw;text-align:center;background:var(--toastbg);border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-size:14px;z-index:60;box-shadow:0 8px 24px rgba(2,8,30,.5)}
 @media(min-width:900px){#toast{bottom:28px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.tgl{display:flex;gap:12px;align-items:flex-start;margin:0;cursor:pointer;color:var(--text);font-size:15px}
+.tgl input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:#3b82f6}
+.tgl small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.seg2{display:flex;gap:8px;flex-wrap:wrap}
+.seg2 button{flex:1 1 120px}
+.seg2 button.on{background:linear-gradient(135deg,var(--sky),#3b82f6);color:#041029;border-color:transparent}
+.prow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;margin-bottom:8px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-align:left}
+.prow:hover{background:rgba(255,255,255,.08)}
+.prow .fn{flex:1;min-width:0}
+.prow .fn b,.prow .fn span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .fn span{color:var(--mute);font-size:13px}
+.qmsg{margin:6px 0 0;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.07);font-size:14px;overflow-wrap:anywhere;flex:1 1 100%}
+.pmbox{padding:0 18px 4px}
+.pmbox textarea{min-height:70px}
+#termsM{z-index:80;align-items:center}
+#termsM .sheet{border-radius:20px;margin:16px}
 </style>
 </head>
 <body>
@@ -295,8 +320,9 @@ textarea.in{resize:vertical;min-height:84px}
       <div class="fcol">
         <h1>Friends</h1>
         <p class="lead">Chat any time, without having to look for someone.</p>
+        <button class="ghost" style="width:100%;margin:0 0 14px" onclick="openPeople()">Find people with public profiles</button>
         <div id="reqBox" hidden>
-          <h3 style="margin-top:0">Friend requests</h3>
+          <h3 style="margin-top:0">Requests</h3>
           <div id="reqList"></div>
         </div>
         <ul id="friendList"></ul>
@@ -318,7 +344,7 @@ textarea.in{resize:vertical;min-height:84px}
 
     <section id="v-me" hidden>
       <h1>Profile</h1>
-      <p class="lead">Only your friends can see your profile. People you meet on Random never see it.</p>
+      <p class="lead">Your friends can see your profile. People you meet on Random never do, unless you make your profile public.</p>
       <div class="pgrid">
         <div class="card pcard">
           <div class="pbanner" id="pBanner"></div>
@@ -352,6 +378,21 @@ textarea.in{resize:vertical;min-height:84px}
             <p class="msgline" id="profMsg" role="status"></p>
           </div>
           <div class="card">
+            <h2>Public profile</h2>
+            <label class="tgl" for="pubChk" style="margin-top:0">
+              <input type="checkbox" id="pubChk" onchange="savePublic()">
+              <span>Let anyone find me and message me<small>Your name, bio, banner and games appear in People for every signed-in user, and they can send you a message request. You choose whether to accept. Off by default.</small></span>
+            </label>
+            <p class="msgline" id="pubMsg" role="status"></p>
+          </div>
+          <div class="card">
+            <h2>Appearance</h2>
+            <div class="seg2">
+              <button class="ghost" id="thOcean" onclick="setTheme('ocean')">Ocean blue</button>
+              <button class="ghost" id="thDark" onclick="setTheme('dark')">Dark</button>
+            </div>
+          </div>
+          <div class="card">
             <h2>Password</h2>
             <label for="pwOld" style="margin-top:0">Current password</label>
             <input class="in" id="pwOld" type="password" autocomplete="current-password">
@@ -367,6 +408,7 @@ textarea.in{resize:vertical;min-height:84px}
             <p class="muted" style="margin-bottom:12px">Changing your password signs you out on your other devices.</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap">
               <a class="ghost" id="adminLink" href="admin.html" hidden>Admin panel</a>
+              <a class="ghost" href="terms.html" target="_blank" rel="noopener">Terms and Privacy</a>
               <button class="ghost" onclick="signOut()">Sign out</button>
             </div>
           </div>
@@ -441,8 +483,35 @@ textarea.in{resize:vertical;min-height:84px}
       <p class="bio" id="fBio"></p>
       <h3>Games</h3>
       <div class="chips" id="fGames"></div>
+    </div>
+    <div class="pmbox" id="fMsgBox" hidden>
+      <h3>Send a message</h3>
+      <textarea class="in" id="fMsgIn" maxlength="300" rows="3" placeholder="Say hi. They can accept or decline."></textarea>
+      <button class="primary" id="fMsgSend" style="width:100%;margin-top:10px" onclick="sendPublicMsg()">Send message request</button>
+      <p class="msgline" id="fMsgLine" role="status"></p>
+    </div>
+    <div class="pbody" style="padding-top:0">
       <button class="ghost" onclick="$('profM').hidden=true">Close</button>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="peopleM" hidden onclick="if(event.target===this)this.hidden=true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ppT">
+    <h2 id="ppT">People</h2>
+    <p>Players who chose a public profile. Open one to say hi.</p>
+    <input class="in" id="ppQ" type="search" placeholder="Search by name" autocomplete="off" aria-label="Search people" oninput="searchPeople()">
+    <div id="ppList" style="margin-top:12px"></div>
+    <button class="ghost" style="text-align:center" onclick="$('peopleM').hidden=true">Close</button>
+  </div>
+</div>
+
+<div class="modal" id="termsM" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tmT">
+    <h2 id="tmT">Terms and Privacy</h2>
+    <p>We updated our <a href="terms.html" target="_blank" rel="noopener" style="color:var(--sky)">Terms of Service and Privacy Policy</a>. To keep using Convene, please read and agree to them.</p>
+    <button class="primary" style="width:100%" onclick="agreeTerms()">I agree</button>
+    <button class="ghost" style="text-align:center" onclick="signOut()">Sign out</button>
   </div>
 </div>
 
@@ -463,7 +532,7 @@ const COLORS=['#7f8cf5','#4cc3ff','#6fe3ae','#f6d365','#ff9a8b','#f093fb','#ff7e
 
 let me='',myGames=[],friends=[],requests=[],tab='random';
 let prof={bio:'',banner:0,color:null,created_at:''},draft={bio:'',banner:0,color:null};
-let ws=null,ready=false,retry=0,wsT=null,botOK=false,botT=0;
+let ws=null,ready=false,retry=0,wsT=null,botOK=false,botT=0,peopleT=0,personName='';
 let rstate='idle';          // idle | searching | chat | ended
 let rgame=null,sel=null;    // game of the current search/chat, game picked on the Random tab
 let mode=null,dmWith=null;  // open chat screen: 'random' | 'dm'
@@ -689,10 +758,15 @@ function renderFriends(){
   const rl=$('reqList');rl.replaceChildren();
   requests.forEach(q=>{
     const row=el('div','req');
-    row.appendChild(el('p',null,'Someone you met'+(q.game?' on '+q.game:'')+' wants to be friends.'));
+    row.appendChild(el('p',null,q.message?'Someone sent you a message from your public profile:':'Someone you met'+(q.game?' on '+q.game:'')+' wants to be friends.'));
     const a=el('button','primary','Accept'),d=el('button','ghost','Decline');
     a.onclick=()=>respondRequest(q.id,true);d.onclick=()=>respondRequest(q.id,false);
-    row.appendChild(a);row.appendChild(d);rl.appendChild(row);
+    row.appendChild(a);row.appendChild(d);
+    if(q.message){
+      const bl=el('button','ghost','Block');bl.onclick=()=>blockRequest(q.id);row.appendChild(bl);
+      row.appendChild(el('div','qmsg',q.message));
+    }
+    rl.appendChild(row);
   });
   $('reqBox').hidden=!requests.length;
   $('noFriends').hidden=friends.length>0||requests.length>0;
@@ -705,6 +779,14 @@ async function respondRequest(id,yes){
   try{
     const x=await api('/friends/requests/'+id+(yes?'/accept':'/decline'),{method:'POST'});
     if(yes&&x.r.ok)toast('You and '+x.d.friend+' are now friends!');
+    loadFriends();
+  }catch(e){if(e.message!=='auth')toast('Cannot reach the server.')}
+}
+async function blockRequest(id){
+  if(!confirm('Block this person and report the message to the moderators?'))return;
+  try{
+    const x=await api('/friends/requests/'+id+'/block',{method:'POST'});
+    toast(x.r.ok?'Blocked and reported.':errOf(x,'Could not block.'));
     loadFriends();
   }catch(e){if(e.message!=='auth')toast('Cannot reach the server.')}
 }
@@ -746,7 +828,84 @@ async function openProfile(name){
     const c=$('fGames');c.replaceChildren();
     if(!p.games.length)c.appendChild(el('span','muted','No games added yet.'));
     p.games.forEach(g=>c.appendChild(el('span','chip plain',g)));
+    $('fMsgBox').hidden=true;
     $('profM').hidden=false;
+  }catch(e){if(e.message!=='auth')toast('Cannot reach the server.')}
+}
+
+/* ---------- people (public profiles) ---------- */
+function openPeople(){$('ppQ').value='';$('peopleM').hidden=false;searchPeople(true)}
+function searchPeople(now){
+  clearTimeout(peopleT);
+  peopleT=setTimeout(loadPeople,now?0:250);
+}
+async function loadPeople(){
+  const box=$('ppList');
+  try{
+    const x=await api('/people?q='+encodeURIComponent($('ppQ').value.trim()));
+    box.replaceChildren();
+    if(!x.r.ok){box.appendChild(el('p','muted',errOf(x,'Could not load people.')));return}
+    if(!x.d.length){box.appendChild(el('p','muted','No public profiles found yet. You can make yours public in your Profile.'));return}
+    x.d.forEach(u=>{
+      const b=el('button','prow');b.type='button';
+      const w=el('span','avw'+(u.online?' online':''));w.appendChild(avatar(u.username,'',u.color));
+      const n=el('span','fn');n.appendChild(el('b',null,u.username));
+      n.appendChild(el('span',null,u.games.length?u.games.join(', '):(u.bio||'No games yet')));
+      b.appendChild(w);b.appendChild(n);b.onclick=()=>openPerson(u.username);box.appendChild(b);
+    });
+  }catch(e){if(e.message!=='auth')box.replaceChildren(el('p','muted','Cannot reach the server.'))}
+}
+async function openPerson(name){
+  try{
+    const x=await api('/people/'+encodeURIComponent(name));
+    if(!x.r.ok){toast(errOf(x,'Could not load the profile.'));return}
+    const p=x.d;personName=p.username;
+    $('fBanner').style.background=BANNERS[p.banner]||BANNERS[0];
+    const av=avatar(p.username,'xl',p.color);av.id='fAv';$('fAv').replaceWith(av);
+    $('fName').textContent=p.username;
+    $('fSub').textContent=(p.online?'Online':'Offline')+' · Joined '+fmtDate(p.created_at);
+    const bio=$('fBio');bio.textContent=p.bio||'No bio yet.';bio.className='bio'+(p.bio?'':' empty-bio');
+    const c=$('fGames');c.replaceChildren();
+    if(!p.games.length)c.appendChild(el('span','muted','No games added yet.'));
+    p.games.forEach(g=>c.appendChild(el('span','chip plain',g)));
+    $('fMsgIn').value='';$('fMsgLine').textContent='';$('fMsgLine').className='msgline';$('fMsgSend').disabled=false;
+    $('fMsgBox').hidden=p.friends;
+    $('peopleM').hidden=true;$('profM').hidden=false;
+  }catch(e){if(e.message!=='auth')toast('Cannot reach the server.')}
+}
+async function sendPublicMsg(){
+  const t=$('fMsgIn').value.trim();if(!t||!personName)return;
+  const btn=$('fMsgSend');btn.disabled=true;say('fMsgLine','');
+  try{
+    const x=await api('/people/'+encodeURIComponent(personName)+'/message',{method:'POST',body:JSON.stringify({text:t})});
+    if(!x.r.ok){say('fMsgLine',errOf(x,'Could not send.'),'bad');btn.disabled=false;return}
+    if(x.d.status==='friends'){say('fMsgLine','Sent. You are now friends!','ok');loadFriends()}
+    else say('fMsgLine','Sent. They will see it as a request and can accept it.','ok');
+    $('fMsgIn').value='';
+  }catch(e){if(e.message!=='auth'){say('fMsgLine','Cannot reach the server.','bad');btn.disabled=false}}
+}
+
+/* ---------- theme, public switch, terms ---------- */
+function setTheme(t){
+  const dark=t==='dark';
+  if(dark)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;
+  try{localStorage.setItem('convene_theme',dark?'dark':'ocean')}catch(_){}
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#05070d':'#0a1a4a';
+  $('thDark').classList.toggle('on',dark);$('thOcean').classList.toggle('on',!dark);
+}
+async function savePublic(){
+  const chk=$('pubChk'),want=chk.checked;chk.disabled=true;say('pubMsg','');
+  try{
+    const x=await api('/me/profile',{method:'PUT',body:JSON.stringify({bio:prof.bio||'',banner:prof.banner||0,color:prof.color==null?null:prof.color,public:want})});
+    if(!x.r.ok){chk.checked=!want;say('pubMsg',errOf(x,'Could not save.'),'bad')}
+    else{prof.public=!!x.d.public;say('pubMsg',prof.public?'Your profile is public. People can find and message you.':'Your profile is private again.','ok')}
+  }catch(e){chk.checked=!want;if(e.message!=='auth')say('pubMsg','Cannot reach the server.','bad')}
+  chk.disabled=false;
+}
+async function agreeTerms(){
+  try{
+    const x=await api('/me/terms',{method:'POST'});
+    if(x.r.ok){prof.terms_ok=true;$('termsM').hidden=true}else toast(errOf(x,'Could not save. Try again.'));
   }catch(e){if(e.message!=='auth')toast('Cannot reach the server.')}
 }
 
@@ -770,6 +929,7 @@ function renderProfile(){
   $('meName').textContent=me;
   $('meSince').textContent='Joined '+fmtDate(prof.created_at);
   $('adminLink').hidden=!prof.admin;
+  $('pubChk').checked=!!prof.public;
   const bio=$('meBio');bio.textContent=draft.bio||'No bio yet. Tell your friends what you like to play.';
   bio.className='bio'+(draft.bio?'':' empty-bio');
   $('stF').textContent=friends.length;$('stG').textContent=myGames.length;$('stD').textContent=fmtDate(prof.created_at);
@@ -935,6 +1095,8 @@ function onMsg(m){
       toast('Reported and blocked. You will not be matched with them again.');renderRandom();break;
     case 'friend_offer':
       offerId=m.id;pendingFriend=true;if(mode==='random'&&rstate==='chat')$('offer').hidden=false;break;
+    case 'message_request':
+      loadFriends();toast('New message request. Check the Friends tab.');break;
     case 'friend_sent':
       friendState='sent';pendingFriend=true;updateFriendBtn();toast('Friend request sent.');break;
     case 'friend_added':
@@ -970,7 +1132,7 @@ function onMsg(m){
 }
 
 /* ---------- start ---------- */
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('reportM').hidden=true;$('profM').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('reportM').hidden=true;$('profM').hidden=true;$('peopleM').hidden=true}});
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden){refreshStats();if(token&&(!ws||ws.readyState>1))connect()}
 });
@@ -987,6 +1149,8 @@ async function init(){
     try{sel=localStorage.getItem('convene_game')}catch(_){}
     if(!isMine(sel))sel=myGames[0]?myGames[0].id:null;
     buildPickers();renderMine();renderRandom();renderProfile();renderOnline();setConn();
+    setTheme(document.documentElement.dataset.theme==='dark'?'dark':'ocean');
+    if(!prof.terms_ok)$('termsM').hidden=false;
     connect();
     loadFriends();
   }catch(e){

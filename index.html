@@ -2,195 +2,134 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Convene - Find your people</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a4a">
+<title>Convene</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{
-  --navy:#050b1f;--deep:#0a1a4a;--mid:#1d5bd6;--sky:#4cc3ff;--ice:#bfe9ff;
-  --text:#eef6ff;--mute:#9db4d6;--line:rgba(160,205,255,.18);
-  --bad:#ff8a8a;--ok:#6fe3ae;
-}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;
+:root{--navy:#050b1f;--deep:#0a1a4a;--g3:#143f9c;--sky:#4cc3ff;--ice:#bfe9ff;--text:#eef6ff;--mute:#9db4d6;
+  --line:rgba(160,205,255,.16);--card:rgba(6,16,46,.62);--bad:#ff8a8a;--ok:#6fe3ae}
+:root[data-theme=dark]{--navy:#05070d;--deep:#0b0f1a;--g3:#111827;--card:rgba(15,19,30,.78);--line:rgba(200,215,240,.14)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;
   font:400 16px/1.5 'Outfit',system-ui,sans-serif;color:var(--text);
-  background:linear-gradient(165deg,var(--navy) 0%,var(--deep) 42%,var(--mid) 78%,var(--sky) 100%);
-  background-attachment:fixed;overflow-x:hidden;position:relative;
-}
-.glow{position:fixed;border-radius:50%;filter:blur(70px);pointer-events:none;opacity:.55}
-.g1{width:420px;height:420px;background:#2f7bff;top:-120px;left:-100px;animation:float1 18s ease-in-out infinite alternate}
-.g2{width:480px;height:480px;background:#7fd6ff;bottom:-180px;right:-120px;animation:float2 22s ease-in-out infinite alternate}
-@keyframes float1{to{transform:translate(140px,100px)}}
-@keyframes float2{to{transform:translate(-120px,-80px)}}
-
-.wrap{width:min(400px,100%);position:relative;z-index:1}
-.brand{display:flex;flex-direction:column;align-items:center;margin-bottom:24px;text-align:center}
-.mark{position:relative;width:56px;height:36px;margin-bottom:12px}
-.mark i{position:absolute;top:0;width:36px;height:36px;border-radius:50%}
+  background:linear-gradient(165deg,var(--navy) 0%,var(--deep) 50%,var(--g3) 100%);background-attachment:fixed}
+.wrap{width:100%;max-width:420px}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:700;font-size:34px;letter-spacing:-.8px}
+.mark{position:relative;width:46px;height:30px}
+.mark i{position:absolute;top:0;width:30px;height:30px;border-radius:50%}
 .mark i:first-child{left:0;background:rgba(76,195,255,.85)}
 .mark i:last-child{right:0;background:rgba(47,123,255,.85);mix-blend-mode:screen}
-.brand h1{margin:0;font-size:40px;font-weight:700;letter-spacing:-1px}
-.brand p{margin:4px 0 0;color:var(--ice);font-size:17px}
-
-.card{
-  background:rgba(6,16,46,.62);border:1px solid var(--line);border-radius:18px;padding:24px;
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-  box-shadow:0 24px 60px rgba(2,8,30,.45);
-}
-.tabs{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.06);border-radius:10px;padding:4px;margin-bottom:8px}
-.tabs button{
-  background:none;border:0;color:var(--mute);font:600 15px 'Outfit',sans-serif;padding:9px;border-radius:7px;cursor:pointer;transition:all .15s
-}
-.tabs button[aria-selected="true"]{background:linear-gradient(135deg,var(--sky),#3b82f6);color:#041029}
+.tag{text-align:center;color:var(--mute);margin:8px 0 26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(255,255,255,.06);border-radius:14px;padding:5px;margin-bottom:6px}
+.seg button{border:0;background:none;color:var(--mute);font:600 15px 'Outfit',sans-serif;padding:11px;border-radius:10px;cursor:pointer}
+.seg button.on{background:linear-gradient(135deg,var(--sky),#3b82f6);color:#041029}
 label{display:block;font-size:13px;color:var(--mute);margin:16px 0 6px}
-.field{position:relative}
-input{
-  width:100%;padding:12px 14px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;
-  color:var(--text);font:inherit;outline:none;transition:border-color .15s,background .15s
-}
-input::placeholder{color:#6f87ab}
-input:focus{border-color:var(--sky);background:rgba(255,255,255,.1)}
-.field input{padding-right:64px}
-.show{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--sky);font:500 13px 'Outfit';cursor:pointer;padding:6px 8px;border-radius:6px}
-.show:hover{background:rgba(255,255,255,.08)}
-.hint{font-size:13px;color:var(--mute);margin:6px 0 0;min-height:19px}
-.hint b{color:var(--ice);font-weight:600}
-#confirmWrap{display:none}
-#confirmWrap.on{display:block}
-#msg{min-height:22px;margin:14px 0 0;font-size:14px;color:var(--bad)}
-#msg.ok{color:var(--ok)}
-.go{
-  width:100%;margin-top:6px;padding:13px;border:0;border-radius:10px;cursor:pointer;
-  background:linear-gradient(135deg,var(--sky),#3b82f6);color:#041029;font:600 16px 'Outfit',sans-serif;
-  transition:filter .15s,transform .1s
-}
-.go:hover{filter:brightness(1.08)}.go:active{transform:scale(.99)}.go:disabled{opacity:.6;cursor:default}
-.foot{text-align:center;color:var(--mute);font-size:13px;margin-top:18px}
+.in{width:100%;font:inherit;color:var(--text);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:13px 14px;min-height:48px}
+.in:focus{outline:2px solid var(--ice);outline-offset:1px}
+.in::placeholder{color:#6f87ab}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.agree{display:flex;gap:10px;align-items:flex-start;margin-top:18px;font-size:14px;color:var(--mute)}
+.agree input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#3b82f6}
+.agree a{color:var(--sky)}
+.primary{width:100%;margin-top:20px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--sky),#3b82f6);color:#041029;font:600 16px 'Outfit',sans-serif;padding:13px;min-height:50px;cursor:pointer}
+.primary:disabled{opacity:.55;cursor:default}
+.msg{min-height:22px;margin:12px 0 0;font-size:14px;text-align:center}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.foot{text-align:center;margin-top:18px;font-size:13px;color:var(--mute)}
+.foot a{color:var(--sky)}
 :focus-visible{outline:2px solid var(--ice);outline-offset:2px}
-@media(max-width:480px){.brand h1{font-size:34px}.card{padding:20px}input{font-size:16px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<script>try{if(localStorage.getItem('convene_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(_){}</script>
 </head>
 <body>
-<div class="glow g1"></div><div class="glow g2"></div>
+<div class="wrap">
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span>Convene</div>
+  <p class="tag">Meet gamers. Make friends.</p>
 
-<main class="wrap">
-  <header class="brand">
-    <div class="mark" aria-hidden="true"><i></i><i></i></div>
-    <h1>Convene</h1>
-    <p>Find your people. Play together.</p>
-  </header>
-
-  <section class="card">
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tabIn" aria-selected="true" onclick="setMode(false)">Sign in</button>
-      <button role="tab" id="tabUp" aria-selected="false" onclick="setMode(true)">Create account</button>
+  <form class="card" id="f" novalidate>
+    <div class="seg" role="tablist">
+      <button type="button" id="tIn" class="on" role="tab" aria-selected="true">Sign in</button>
+      <button type="button" id="tUp" role="tab" aria-selected="false">Create account</button>
     </div>
 
-    <form id="form" onsubmit="submitForm(event)" novalidate>
-      <label for="user">Username</label>
-      <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="John_Walker" oninput="cleanUser()">
-      <p class="hint" id="hint"></p>
+    <label for="u">Username</label>
+    <input class="in" id="u" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="John_Walker">
+    <p class="hint" id="uHint" hidden>3 to 20 characters. Spaces become _ (John Walker becomes John_Walker).</p>
 
-      <label for="pass">Password</label>
-      <div class="field">
-        <input id="pass" type="password" autocomplete="current-password" placeholder="Your password">
-        <button type="button" class="show" id="eye" onclick="toggleEye()">Show</button>
-      </div>
+    <label for="p">Password</label>
+    <input class="in" id="p" type="password" autocomplete="current-password" maxlength="200" placeholder="Your password">
+    <p class="hint" id="pHint" hidden>At least 8 characters.</p>
 
-      <div id="confirmWrap">
-        <label for="pass2">Confirm password</label>
-        <input id="pass2" type="password" autocomplete="new-password" placeholder="Type it again">
-      </div>
+    <label class="agree" id="agree" for="terms" hidden>
+      <input type="checkbox" id="terms">
+      <span>I am at least 13 and I agree to the <a href="terms.html#terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="terms.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+    </label>
 
-      <p id="msg" role="alert" aria-live="polite"></p>
-      <button class="go" id="btn" type="submit">Sign in</button>
-    </form>
-  </section>
-
-  <p class="foot">Make friends through the games you love.</p>
-</main>
+    <button class="primary" id="go" type="submit">Sign in</button>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </form>
+  <p class="foot"><a href="terms.html" target="_blank" rel="noopener">Terms and Privacy</a></p>
+</div>
 
 <script>
 const API=(location.protocol==='file:'||(location.port&&location.port!=='8000'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))?'http://localhost:8000':location.origin;
 const $=id=>document.getElementById(id);
-if(localStorage.getItem('convene_token'))location.href='main.html';
+try{if(localStorage.getItem('convene_token')){location.replace('main.html')}}catch(_){}
 
-let reg=false;
-
-/* Username rule: spaces become _, only letters/numbers/_/-, repeated _ collapsed, 3-20 chars */
-function normalize(s){
-  return s.replace(/\s+/g,'_').replace(/[^A-Za-z0-9_-]/g,'').replace(/_{2,}/g,'_');
-}
-function finalName(s){return normalize(s).replace(/^[_-]+|[_-]+$/g,'')}
-
-function cleanUser(){
-  const el=$('user'),raw=el.value,n=normalize(raw);
-  if(raw!==n)el.value=n;
-  const f=finalName(n);
-  if(reg){
-    $('hint').innerHTML=f?(f.length<3?'At least 3 characters.':'You will appear as <b>'+f+'</b>'):'Letters, numbers, _ and -. Spaces become _.';
-  }else $('hint').textContent='';
-}
-
-function setMode(r){
-  reg=r;
-  $('tabIn').setAttribute('aria-selected',!r);
-  $('tabUp').setAttribute('aria-selected',r);
-  $('btn').textContent=r?'Create account':'Sign in';
-  $('confirmWrap').classList.toggle('on',r);
-  $('pass').autocomplete=r?'new-password':'current-password';
-  $('pass').placeholder=r?'At least 8 characters':'Your password';
-  $('msg').textContent='';$('msg').className='';
-  cleanUser();
-}
-
-function toggleEye(){
-  const show=$('pass').type==='password';
-  $('pass').type=show?'text':'password';
-  $('pass2').type=show?'text':'password';
-  $('eye').textContent=show?'Hide':'Show';
-}
-
-function say(t,ok){const m=$('msg');m.textContent=t;m.className=ok?'ok':''}
-
-async function submitForm(ev){
-  ev.preventDefault();
-  const u=finalName($('user').value),p=$('pass').value;
+let signup=false;
+function setMode(up){
+  signup=up;
+  $('tIn').classList.toggle('on',!up);$('tUp').classList.toggle('on',up);
+  $('tIn').setAttribute('aria-selected',String(!up));$('tUp').setAttribute('aria-selected',String(up));
+  $('uHint').hidden=$('pHint').hidden=$('agree').hidden=!up;
+  $('go').textContent=up?'Create account':'Sign in';
+  $('p').autocomplete=up?'new-password':'current-password';
   say('');
-  if(!u||!p){say('Enter a username and password.');return}
-  if(reg){
-    if(u.length<3){say('Username needs at least 3 characters.');return}
-    if(p.length<8){say('Password needs at least 8 characters.');return}
-    if(p!==$('pass2').value){say('Passwords do not match.');return}
-  }
-  $('btn').disabled=true;
-  try{
-    const r=await fetch(API+(reg?'/register':'/login'),{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({username:u,password:p})
-    });
-    let d={};
-    try{d=await r.json()}catch(_){}
-    if(!r.ok)throw new Error(d.detail||'Something went wrong. Please try again.');
-    if(reg){
-      setMode(false);
-      $('user').value=u;
-      say('Account created. Sign in to continue.',true);
-    }else{
-      if(!d.token)throw new Error('Unexpected reply from the server.');
-      localStorage.setItem('convene_user',u);
-      localStorage.setItem('convene_token',d.token);
-      location.href='main.html';
-    }
-  }catch(x){
-    say(x instanceof TypeError?'Cannot reach the server. Is it running on port 8000?':x.message);
-  }
-  $('btn').disabled=false;
 }
+function say(t,cls){const m=$('msg');m.textContent=t;m.className='msg'+(cls?' '+cls:'')}
+$('tIn').onclick=()=>setMode(false);
+$('tUp').onclick=()=>setMode(true);
+$('u').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\s+/g,'_')});
+
+async function post(path,body){
+  const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let d=null;try{d=await r.json()}catch(_){}
+  return {r:r,d:d};
+}
+function detailOf(x,fb){
+  const d=x.d&&x.d.detail;
+  return typeof d==='string'?d:fb;
+}
+$('f').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const username=$('u').value.trim(),password=$('p').value;
+  if(!username||!password){say('Enter a username and password.','bad');return}
+  if(signup){
+    if(username.length<3){say('Username needs at least 3 characters.','bad');return}
+    if(password.length<8){say('Password needs at least 8 characters.','bad');return}
+    if(!$('terms').checked){say('Please agree to the Terms and Privacy Policy to continue.','bad');return}
+  }
+  const btn=$('go');btn.disabled=true;say(signup?'Creating your account...':'Signing in...');
+  try{
+    if(signup){
+      const a=await post('/register',{username:username,password:password,accept_terms:true});
+      if(!a.r.ok){say(detailOf(a,'Could not create the account.'),'bad');btn.disabled=false;return}
+    }
+    const x=await post('/login',{username:username,password:password});
+    if(!x.r.ok){say(detailOf(x,'Could not sign in.'),'bad');btn.disabled=false;return}
+    try{localStorage.setItem('convene_token',x.d.token);localStorage.setItem('convene_user',x.d.username)}catch(_){say('Your browser blocked storage. Allow site data and try again.','bad');btn.disabled=false;return}
+    say('Welcome!','ok');
+    location.replace('main.html');
+  }catch(_){
+    say('Cannot reach the server. Check your connection and try again.','bad');btn.disabled=false;
+  }
+});
 </script>
 </body>
 </html>
