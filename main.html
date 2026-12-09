@@ -270,6 +270,7 @@ textarea.in{resize:vertical;min-height:84px}
             <div class="spin" aria-hidden="true"></div>
             <b>Looking for a partner</b>
             <p id="rSearchTxt"></p>
+            <button class="primary botbtn" hidden onclick="startBot()">Chat with the AI bot while you wait</button>
             <button class="ghost" onclick="cancelSearch()">Cancel</button>
           </div>
         </div>
@@ -406,7 +407,7 @@ textarea.in{resize:vertical;min-height:84px}
       <button class="ghost" onclick="declineOffer()">Not now</button>
     </div>
     <div id="clog" role="log" aria-live="polite" aria-label="Messages"></div>
-    <div class="csearch" id="csearch" hidden><div class="spin" aria-hidden="true"></div>Looking for someone new...</div>
+    <div class="csearch" id="csearch" hidden><div class="spin" aria-hidden="true"></div>Looking for someone new...<button class="ghost botbtn" hidden onclick="startBot()">Chat with the AI bot</button></div>
     <div class="ended" id="ended" hidden>
       <p>Your partner has left.</p>
       <button class="primary" onclick="findAgain()">Find someone new</button>
@@ -462,7 +463,7 @@ const COLORS=['#7f8cf5','#4cc3ff','#6fe3ae','#f6d365','#ff9a8b','#f093fb','#ff7e
 
 let me='',myGames=[],friends=[],requests=[],tab='random';
 let prof={bio:'',banner:0,color:null,created_at:''},draft={bio:'',banner:0,color:null};
-let ws=null,ready=false,retry=0,wsT=null;
+let ws=null,ready=false,retry=0,wsT=null,botOK=false,botT=0;
 let rstate='idle';          // idle | searching | chat | ended
 let rgame=null,sel=null;    // game of the current search/chat, game picked on the Random tab
 let mode=null,dmWith=null;  // open chat screen: 'random' | 'dm'
@@ -570,7 +571,18 @@ function findPartner(){
   const g=myGames.find(x=>x.id===sel);if(!g)return;
   if(wsend({type:'search',game:g.id})){rgame=g;rstate='searching';renderRandom()}
 }
-function cancelSearch(){wsend({type:'cancel'},true);rstate='idle';renderRandom()}
+function showBotBtn(on){document.querySelectorAll('.botbtn').forEach(b=>b.hidden=!on)}
+function armBot(){
+  clearTimeout(botT);showBotBtn(false);
+  if(botOK)botT=setTimeout(()=>{if(rstate==='searching')showBotBtn(true)},20000);
+}
+function startBot(){
+  if(!wsend({type:'bot_start'}))return;
+  openChat('bot');$('cTitle').textContent='Convene Bot (AI)';$('cSub').textContent='Waiting for a real player...';
+  $('tools').hidden=true;
+  sysLine("I'm an AI, not a real person. The moment a real "+(rgame?rgame.name:'')+" player is found, I'll step aside and you'll be connected.");
+}
+function cancelSearch(){wsend({type:'cancel'},true);rstate='idle';clearTimeout(botT);showBotBtn(false);renderRandom()}
 
 /* ---------- chat screen ---------- */
 function openChat(m){
@@ -609,12 +621,14 @@ function sendChat(ev){
   ev.preventDefault();
   const i=$('cInput'),t=i.value.trim();if(!t)return;
   let ok=false;
-  if(mode==='random'){if(rstate!=='chat')return;ok=wsend({type:'rmsg',text:t})}
+  if(mode==='bot'){if(rstate!=='searching')return;ok=wsend({type:'bmsg',text:t})}
+  else if(mode==='random'){if(rstate!=='chat')return;ok=wsend({type:'rmsg',text:t})}
   else if(mode==='dm')ok=wsend({type:'dm',to:dmWith,text:t});
   if(ok){i.value='';i.focus()}
 }
 function back(){
-  if(mode==='random'){wsend({type:'cancel'},true);wsend({type:'leave'},true);rstate='idle';closeChat();renderRandom()}
+  if(mode==='bot'){wsend({type:'bot_stop'},true);closeChat();renderRandom()}
+  else if(mode==='random'){wsend({type:'cancel'},true);wsend({type:'leave'},true);rstate='idle';closeChat();renderRandom()}
   else{closeChat();loadFriends()}
 }
 function nextPartner(){
@@ -886,7 +900,7 @@ function connect(){
     ready=false;
     if(ev.code===4401){logout();return}
     if(rstate==='searching'||rstate==='chat'){
-      rstate='idle';if(mode==='random')closeChat();
+      rstate='idle';if(mode==='random'||mode==='bot')closeChat();
       toast('Connection lost. Reconnecting...');
     }
     setConn();renderRandom();
@@ -898,11 +912,11 @@ function connect(){
 function onMsg(m){
   switch(m.type){
     case 'ready':
-      ready=true;retry=0;setConn();renderRandom();loadFriends();refreshStats();break;
+      ready=true;botOK=!!m.bot;retry=0;setConn();renderRandom();loadFriends();refreshStats();break;
     case 'searching':
-      rstate='searching';renderRandom();renderChatState();break;
+      rstate='searching';armBot();renderRandom();renderChatState();break;
     case 'matched':
-      rgame={id:m.gameId,name:m.game};rstate='chat';
+      rgame={id:m.gameId,name:m.game};rstate='chat';clearTimeout(botT);showBotBtn(false);
       friendState='none';pendingFriend=false;offerId=null;
       $('profM').hidden=true;
       openChat('random');$('cTitle').textContent='Stranger';
@@ -914,6 +928,8 @@ function onMsg(m){
       if(rstate==='chat'){rstate='ended';sysLine('Your partner has left the chat.');renderChatState()}break;
     case 'rmsg':
       if(mode==='random')bubble(m.mine,m.text,m.ts);break;
+    case 'bmsg':
+      if(mode==='bot')bubble(m.mine,m.text,m.ts);break;
     case 'reported':
       rstate='idle';if(mode==='random')closeChat();
       toast('Reported and blocked. You will not be matched with them again.');renderRandom();break;

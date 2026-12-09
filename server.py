@@ -11,6 +11,7 @@ import re
 import secrets
 import time
 import traceback
+import urllib.request
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -33,6 +34,10 @@ load_dotenv()
 MONGO_URL = os.getenv("MONGO_URL", "").strip()
 DB_NAME = os.getenv("DB_NAME", "convene")
 ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+GROQ_KEY = os.getenv("GROQ_API_KEY", "").strip()   # leave empty to switch the AI bot off
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip()
+BOT_USER_DAILY = int(os.getenv("BOT_USER_DAILY", "60"))      # bot replies per person per day
+BOT_GLOBAL_DAILY = int(os.getenv("BOT_GLOBAL_DAILY", "1500"))  # bot replies for the whole site per day
 ON_RENDER = bool(os.getenv("RENDER"))  # Render sets this automatically
 SESSION_DAYS = 30
 MAX_GAMES_PER_USER = 30
@@ -159,6 +164,7 @@ class Hub:
         self.queues = {}    # game id (str) -> [waiting entries], oldest first
         self.queued = {}    # websocket -> its waiting entry
         self.sessions = {}  # websocket -> Session
+        self.bots = {}      # websocket -> AI bot chat (only while that person waits in the queue)
         self.lock = asyncio.Lock()
 
     def is_online(self, uid: str) -> bool:
@@ -201,6 +207,7 @@ class Hub:
         return False
 
     async def leave_queue(self, ws) -> bool:
+        self.bots.pop(ws, None)
         async with self.lock:
             entry = self.queued.pop(ws, None)
             if entry:
@@ -249,6 +256,8 @@ class Hub:
                                Member(partner["uid"], partner["name"], partner["ws"]))
                 self.sessions[ws] = sess
                 self.sessions[partner["ws"]] = sess
+                self.bots.pop(ws, None)
+                self.bots.pop(partner["ws"], None)
         if partner is None:
             await self.send(ws, {"type": "searching", "game": game["name"]})
         else:
@@ -1119,6 +1128,95 @@ async def on_random_message(ws, user, msg):
     await hub.send(other.ws, {"type": "rmsg", "mine": False, "text": text, "ts": iso(ts)})
 
 
+# ---------- AI bot: keeps someone company while they wait for a real player ----------
+
+_bot_use = {"day": "", "total": 0, "users": defaultdict(int)}
+
+
+def bot_budget(uid: str) -> bool:
+    """Count one bot reply against the per-person and site-wide daily caps."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if _bot_use["day"] != day:
+        _bot_use.update(day=day, total=0, users=defaultdict(int))
+    if _bot_use["total"] >= BOT_GLOBAL_DAILY or _bot_use["users"][uid] >= BOT_USER_DAILY:
+        return False
+    _bot_use["total"] += 1
+    _bot_use["users"][uid] += 1
+    return True
+
+
+def bot_system_prompt(game: str) -> str:
+    return (
+        "You are Convene Bot, an AI chat companion on Convene, a site where gamers make friends. "
+        "The person is waiting for a real player to be matched. You are NOT a human and never pretend "
+        "to be one; if asked, say you are an AI. Chat casually about video games (they were looking "
+        "for a %s player) and anything friendly. Keep replies to 1-2 short sentences, relaxed gamer "
+        "tone, at most one question. Never ask for or share personal details, links, or contact "
+        "info. Nothing sexual or romantic. If someone seems upset or in danger, be kind and "
+        "suggest talking to someone they trust. Decline anything harmful briefly and change the "
+        "subject. Mention a real player will replace you as soon as one joins, but only if it fits."
+    ) % json.dumps(game[:60])[1:-1]
+
+
+def groq_reply(game: str, history) -> str | None:
+    body = json.dumps({
+        "model": GROQ_MODEL,
+        "messages": [{"role": "system", "content": bot_system_prompt(game)}] + list(history),
+        "max_completion_tokens": 120,
+        "temperature": 0.8,
+    }).encode()
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions", data=body, method="POST",
+        headers={"Authorization": "Bearer " + GROQ_KEY, "Content-Type": "application/json",
+                 "User-Agent": "Convene/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read())
+        text = data["choices"][0]["message"]["content"]
+        return text.strip()[:400] or None
+    except Exception as e:
+        print("Groq error:", type(e).__name__, e)
+        return None
+
+
+async def on_bot_start(ws, user):
+    if not GROQ_KEY:
+        return await ws_error(ws, "The AI bot is not available right now.")
+    entry = hub.queued.get(ws)
+    if not entry:
+        return await ws_error(ws, "Start searching first.")
+    hub.bots[ws] = {"hist": deque(maxlen=8), "busy": False, "game": entry["game_name"]}
+    await hub.send(ws, {"type": "bot_on"})
+
+
+async def on_bot_message(ws, user, msg):
+    bot = hub.bots.get(ws)
+    if not bot:
+        return await ws_error(ws, "The bot chat has ended.")
+    text = clean_text(msg.get("text")) if isinstance(msg.get("text"), str) else ""
+    if not text or bot["busy"]:
+        return
+    uid = str(user["_id"])
+    if not allow("bot:" + uid, 6, 60):
+        return await ws_error(ws, "You are sending messages too fast.")
+    if not bot_budget(uid):
+        return await ws_error(ws, "The bot is resting for today. A real player may join soon!")
+    await hub.send(ws, {"type": "bmsg", "mine": True, "text": text, "ts": iso(now())})
+    bot["hist"].append({"role": "user", "content": text})
+    bot["busy"] = True
+    try:
+        reply = await run_in_threadpool(groq_reply, bot["game"], list(bot["hist"]))
+    finally:
+        bot["busy"] = False
+    if hub.bots.get(ws) is not bot:
+        return  # a real player was found (or they left) while the bot was thinking
+    if not reply:
+        reply = "Sorry, I lagged for a second. Say that again?"
+    else:
+        bot["hist"].append({"role": "assistant", "content": reply})
+    await hub.send(ws, {"type": "bmsg", "mine": False, "text": reply, "ts": iso(now())})
+
+
 async def on_report(db, ws, user, msg):
     sess = hub.sessions.get(ws)
     if not sess:
@@ -1208,7 +1306,7 @@ async def ws_endpoint(ws: WebSocket):
             await ws.close(code=4409)
             return
         first_conn = hub.add_conn(uid, ws, user["username"])
-        await ws.send_json({"type": "ready", "username": user["username"]})
+        await ws.send_json({"type": "ready", "username": user["username"], "bot": bool(GROQ_KEY)})
         if first_conn:
             await tell_friends_presence(db, uid, user["username"], True)
 
@@ -1234,6 +1332,12 @@ async def ws_endpoint(ws: WebSocket):
                     await hub.end_session(ws)
                 elif kind == "rmsg":
                     await on_random_message(ws, user, msg)
+                elif kind == "bot_start":
+                    await on_bot_start(ws, user)
+                elif kind == "bot_stop":
+                    hub.bots.pop(ws, None)
+                elif kind == "bmsg":
+                    await on_bot_message(ws, user, msg)
                 elif kind == "report":
                     await on_report(db, ws, user, msg)
                 elif kind == "friend_req":
